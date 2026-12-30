@@ -1,0 +1,33 @@
+#!/bin/sh
+# Runs .bin/zing on the host with the same settings as make zing. It never builds: it must start fast.
+self=$0
+while [ -L "$self" ]; do
+	link=$(readlink "$self")
+	case $link in
+	/*) self=$link ;;
+	*) self=$(dirname "$self")/$link ;;
+	esac
+done
+repo=$(cd "$(dirname "$self")/.." && pwd -P)
+bin=$repo/.bin/zing
+
+if [ ! -x "$bin" ] || [ -n "$(find "$repo" -name '.*' -prune -o \( -name '*.go' -o -name go.mod \) -newer "$bin" -print 2>/dev/null | head -n 1)" ]; then
+	printf 'zing: the program is missing or old. Run make install in %s.\n' "$repo" >&2
+	exit 1
+fi
+
+# In Docker, compose sets ZINGATIA_DB over the value in .env, so .env cannot change it here either.
+db=${ZINGATIA_DB:-$repo/.data/zingatia.db}
+if [ -f "$repo/.env" ]; then
+	set -a
+	. "$repo/.env"
+	set +a
+fi
+export ZINGATIA_DB="$db"
+# In Docker, a relative path starts at the repo.
+case ${ZINGATIA_RULES:-} in
+'' | /*) ;;
+*) export ZINGATIA_RULES="$repo/$ZINGATIA_RULES" ;;
+esac
+
+exec "$bin" "$@"

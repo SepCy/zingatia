@@ -1,0 +1,30 @@
+# The first rule that matches an item gives its priority.
+# docs/rules.md lists the fields and the priorities.
+# updated_within: 3d keeps an item for you only while it changed in the last 3 days.
+
+- name: regressed on production
+  when: {env: production, regressed: true, updated_within: 3d}
+  priority: urgent
+
+- name: new on production
+  when: {env: production, first_seen: true, updated_within: 3d}
+  priority: for_you
+
+- name: assigned to me
+  when: {assigned_to_me: true, updated_within: 3d}
+  priority: for_you
+
+- name: mentions me
+  when: {mentions_me: true, updated_within: 3d}
+  priority: for_you
+
+- name: review requested
+  when: {review_requested: true, updated_within: 3d}
+  priority: for_you
+
+- name: mail to me
+  when: {bulk: false, to_me: true, updated_within: 3d}
+  priority: for_you
+
+- name: everything else
+  priority: fyi

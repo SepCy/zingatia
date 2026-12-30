@@ -1,0 +1,14 @@
+# zing service install wrote this file. To remove it, run zing service uninstall.
+[Unit]
+Description=Zingatia: collect the items from the sources
+
+[Service]
+ExecStart="/opt/my programs/zingd"
+Environment="XDG_DATA_HOME=/my data"
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=30
+UMask=0077
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,15 @@
+# Runs zing watch while you are logged in to the desktop. Install: see README.md.
+# The desktop gives the user manager DBUS_SESSION_BUS_ADDRESS for gdbus and
+# WAYLAND_DISPLAY or DISPLAY for the browser, so the unit sets no environment.
+[Unit]
+Description=Zingatia desktop notifications
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/zing watch
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=graphical-session.target

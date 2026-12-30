@@ -1,0 +1,12 @@
+{
+  "data": {
+    "m0": {
+      "mergeRequest": {
+        "approved": false,
+        "approvedBy": {"nodes": [{"username": "mira"}]},
+        "diffStatsSummary": {"additions": 120, "deletions": 30, "fileCount": 4},
+        "headPipeline": {"status": "FAILED"}
+      }
+    }
+  }
+}

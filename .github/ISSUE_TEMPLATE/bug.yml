@@ -1,0 +1,52 @@
+name: Bug
+description: Something does not work as the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Remove tokens, names, messages and company names before you send it.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      placeholder: |
+        1. I ran `zing sync`.
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Which source?
+      options:
+        - None, or I do not know
+        - Fastmail (JMAP)
+        - GitHub
+        - GitLab
+        - Gmail
+        - Outlook
+        - Sentry
+        - Slack
+        - Telegram
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Version and system
+      description: The Zingatia version or commit, the Linux distribution or the macOS version, the desktop and the shell.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The lines that show the problem. Remove private text first.
+      render: text

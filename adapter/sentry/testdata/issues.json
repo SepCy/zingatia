@@ -1,0 +1,43 @@
+[
+  {
+    "id": "4507311",
+    "shareId": null,
+    "shortId": "SHOP-2AF",
+    "title": "TypeError: Cannot read properties of undefined (reading 'rows')",
+    "culprit": "exportProject(src/export)",
+    "permalink": "https://sentry.example/organizations/acme/issues/4507311/",
+    "logger": null,
+    "level": "error",
+    "status": "unresolved",
+    "statusDetails": {},
+    "substatus": "regressed",
+    "isPublic": false,
+    "platform": "javascript",
+    "project": {"id": "11", "name": "board", "slug": "board", "platform": "javascript-react"},
+    "type": "error",
+    "metadata": {
+      "value": "Cannot read properties of undefined (reading 'rows')",
+      "type": "TypeError",
+      "filename": "/src/export.ts",
+      "function": "exportProject",
+      "in_app_frame_mix": "mixed"
+    },
+    "numComments": 0,
+    "assignedTo": null,
+    "isBookmarked": false,
+    "isSubscribed": true,
+    "hasSeen": false,
+    "annotations": [],
+    "issueType": "error",
+    "issueCategory": "error",
+    "priority": "high",
+    "isUnhandled": true,
+    "count": "140",
+    "userCount": 23,
+    "firstSeen": "2026-12-01T09:00:00Z",
+    "lastSeen": "2026-12-17T09:10:00Z",
+    "stats": {
+      "24h": [[1734339600, 0], [1734343200, 5], [1734346800, 7]]
+    }
+  }
+]

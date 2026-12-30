@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- zing service install wrote this file. To remove it, run zing service uninstall. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>XDG_DATA_HOME</key>
+		<string>/my &lt;data&gt; &amp; more</string>
+	</dict>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>Label</key>
+	<string>io.github.sepcy.zingd</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/opt/my programs/zingd</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/ana/Library/Logs/Zingatia/zingd.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/ana/Library/Logs/Zingatia/zingd.log</string>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>Umask</key>
+	<integer>63</integer>
+</dict>
+</plist>

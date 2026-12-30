@@ -1,0 +1,17 @@
+name: Idea
+description: A new source, or a better way to do something.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Which problem do you have?
+      description: Tell us about the moment when you needed this.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What do you want Zingatia to do?
+    validations:
+      required: true

@@ -1,0 +1,58 @@
+{
+  "id": "9fbfe2b6c13c4a8e9d43c0a7e21b6f9e",
+  "groupID": "4507311",
+  "eventID": "9fbfe2b6c13c4a8e9d43c0a7e21b6f9e",
+  "projectID": "11",
+  "message": "",
+  "title": "TypeError: Cannot read properties of undefined (reading 'rows')",
+  "location": "/src/export.ts",
+  "culprit": "exportProject(src/export)",
+  "platform": "javascript",
+  "dateCreated": "2026-12-17T09:10:00Z",
+  "entries": [
+    {
+      "type": "exception",
+      "data": {
+        "values": [
+          {
+            "type": "TypeError",
+            "value": "Cannot read properties of undefined (reading 'rows')",
+            "mechanism": {"type": "onunhandledrejection", "handled": false},
+            "stacktrace": {
+              "frames": [
+                {"filename": "/node_modules/react-dom/cjs/react-dom.js", "absPath": "app:///node_modules/react-dom/cjs/react-dom.js", "function": "invokeGuardedCallback", "lineNo": 4164, "colNo": 14, "inApp": false},
+                {"filename": "/src/board/menu.tsx", "absPath": "app:///src/board/menu.tsx", "function": "onExport", "lineNo": 31, "colNo": 5, "inApp": true},
+                {"filename": "/src/export.ts", "absPath": "app:///src/export.ts", "function": "exportProject", "lineNo": 42, "colNo": 18, "inApp": true},
+                {"filename": "/node_modules/papaparse/papaparse.js", "absPath": "app:///node_modules/papaparse/papaparse.js", "function": "unparse", "lineNo": 210, "colNo": 9, "inApp": false}
+              ],
+              "framesOmitted": null,
+              "registers": null,
+              "hasSystemFrames": true
+            }
+          }
+        ],
+        "hasSystemFrames": true,
+        "excOmitted": null
+      }
+    },
+    {
+      "type": "breadcrumbs",
+      "data": {
+        "values": [
+          {"type": "navigation", "category": "navigation", "level": "info", "data": {"from": "/", "to": "/board/7"}, "message": null, "timestamp": "2026-12-17T09:09:58Z"}
+        ]
+      }
+    },
+    {
+      "type": "request",
+      "data": {"url": "https://board.example/board/7", "method": null, "headers": [["User-Agent", "Mozilla/5.0"]]}
+    }
+  ],
+  "tags": [
+    {"key": "browser", "value": "Firefox 133.0"},
+    {"key": "environment", "value": "production"},
+    {"key": "level", "value": "error"},
+    {"key": "release", "value": "board@2.4.1"}
+  ],
+  "release": {"version": "board@2.4.1", "shortVersion": "2.4.1"}
+}

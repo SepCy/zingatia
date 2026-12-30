@@ -1,0 +1,60 @@
+name: Do the breaks work for you?
+description: Five short questions, after you used Zingatia for about one week.
+title: "Breaks: "
+labels: [feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Zingatia holds its notifications until a break. Only urgent items interrupt you. We want to know
+        if this works for other people. Zingatia has no telemetry, so this form is the only way to tell us.
+
+        This page is public. Do not write names, messages or company names.
+  - type: dropdown
+    id: use
+    attributes:
+      label: 1. Do you still use Zingatia?
+      options:
+        - Yes, on most work days
+        - Sometimes
+        - No, I stopped
+        - No, I did not get it to work
+    validations:
+      required: true
+  - type: dropdown
+    id: moment
+    attributes:
+      label: 2. When a notification came at a break, was it a good moment?
+      options:
+        - Almost always
+        - More than half of the time
+        - Less than half of the time
+        - Almost never
+        - I got no notification at a break
+    validations:
+      required: true
+  - type: dropdown
+    id: late
+    attributes:
+      label: 3. Did an item wait for a break when you needed it at once?
+      options:
+        - Never
+        - One time
+        - More than one time
+    validations:
+      required: true
+  - type: dropdown
+    id: checking
+    attributes:
+      label: 4. How often do you now open GitLab, Sentry, your chats or your mail only to look for news?
+      options:
+        - Less than before
+        - The same as before
+        - More than before
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: 5. Tell us about one break that was good, or one that was wrong. What started it?
+      description: For example, you came back to the keyboard, a commit, a test run, or Claude stopped.

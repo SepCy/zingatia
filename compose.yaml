@@ -1,0 +1,46 @@
+name: zingatia
+
+x-go: &go
+  env_file:
+    - path: .env
+      required: false
+  environment: &env
+    GOCACHE: /cache/build
+    GOMODCACHE: /cache/mod
+    HOME: /tmp
+    ZINGATIA_DB: /src/.data/zingatia.db
+  image: golang:1.27
+  network_mode: bridge
+  # Use the local image; docker pull golang:1.27 gets a newer one.
+  pull_policy: missing
+  user: "${ZUID:-1000}:${ZGID:-1000}"
+  volumes:
+    - .:/src
+    - ${ZCACHE:-./.cache}:/cache
+    # zing reads "tomorrow" in the local time of the host.
+    - /etc/localtime:/etc/localtime:ro
+  working_dir: /src
+
+services:
+  dev:
+    <<: *go
+    environment:
+      <<: *env
+      # zing auth gmail listens on all addresses in the container: make publishes the port on 127.0.0.1 only.
+      ZINGATIA_LOGIN_HOST: 0.0.0.0
+    profiles: [tools]
+  zingd:
+    <<: *go
+    command: [go, run, ./cmd/zingd]
+    # A bridge container keeps the DNS server of the Wi-Fi it started on. The host network follows each change.
+    network_mode: host
+    restart: unless-stopped
+  # The golang image has no zsh. The tests of the zsh add-on need nothing else.
+  zsh:
+    image: zshusers/zsh:5.9
+    network_mode: none
+    profiles: [tools]
+    user: "${ZUID:-1000}:${ZGID:-1000}"
+    volumes:
+      - .:/src:ro
+    working_dir: /src
