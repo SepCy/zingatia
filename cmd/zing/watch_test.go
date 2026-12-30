@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sepcy/zingatia/breaks"
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/notify"
+	"github.com/sepcy/zingatia/internal/breaks"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/notify"
 )
 
 var changedAt = time.Date(2026, 12, 18, 9, 30, 0, 0, time.UTC)

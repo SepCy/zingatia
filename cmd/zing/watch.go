@@ -18,13 +18,13 @@ import (
 	"time"
 
 	"github.com/sepcy/zingatia/assets"
-	"github.com/sepcy/zingatia/breaks"
-	"github.com/sepcy/zingatia/browser"
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/digest"
-	"github.com/sepcy/zingatia/notify"
+	"github.com/sepcy/zingatia/internal/breaks"
+	"github.com/sepcy/zingatia/internal/browser"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/digest"
+	"github.com/sepcy/zingatia/internal/notify"
 )
 
 const (

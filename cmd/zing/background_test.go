@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/service"
-	"github.com/sepcy/zingatia/shell"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/service"
+	"github.com/sepcy/zingatia/internal/shell"
 )
 
 // fakeSystem stands in for systemctl. After a restart, started does the work of zingd.

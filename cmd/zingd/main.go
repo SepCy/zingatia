@@ -16,15 +16,15 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/sepcy/zingatia/adapter"
-	"github.com/sepcy/zingatia/clean"
-	"github.com/sepcy/zingatia/collect"
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/digest"
-	"github.com/sepcy/zingatia/filelock"
-	"github.com/sepcy/zingatia/rules"
+	"github.com/sepcy/zingatia/internal/adapter"
+	"github.com/sepcy/zingatia/internal/clean"
+	"github.com/sepcy/zingatia/internal/collect"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/digest"
+	"github.com/sepcy/zingatia/internal/filelock"
+	"github.com/sepcy/zingatia/internal/rules"
 )
 
 // zing changes the store between two polls, and a snooze can end at any time.

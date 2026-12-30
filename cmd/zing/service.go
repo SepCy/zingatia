@@ -10,8 +10,8 @@ import (
 	"runtime"
 	"slices"
 
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/service"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/service"
 )
 
 var errServiceUse = errors.New("zing service needs one command. Use install, status or uninstall. Add --yes to skip the question.")

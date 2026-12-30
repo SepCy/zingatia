@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sepcy/zingatia/adapter"
-	"github.com/sepcy/zingatia/oauth"
+	"github.com/sepcy/zingatia/internal/adapter"
+	"github.com/sepcy/zingatia/internal/oauth"
 )
 
 func TestDoctor(t *testing.T) {

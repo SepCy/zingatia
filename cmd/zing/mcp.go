@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/sepcy/zingatia/clean"
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/share"
+	"github.com/sepcy/zingatia/internal/clean"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/share"
 )
 
 // The agent gets this text when it connects.

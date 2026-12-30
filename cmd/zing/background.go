@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sepcy/zingatia/clean"
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/filelock"
+	"github.com/sepcy/zingatia/internal/clean"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/filelock"
 )
 
 const (

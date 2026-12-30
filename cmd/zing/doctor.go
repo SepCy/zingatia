@@ -16,13 +16,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sepcy/zingatia/adapter"
-	"github.com/sepcy/zingatia/adapter/sentry"
-	"github.com/sepcy/zingatia/agent"
-	"github.com/sepcy/zingatia/clean"
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/oauth"
+	"github.com/sepcy/zingatia/internal/adapter"
+	"github.com/sepcy/zingatia/internal/adapter/sentry"
+	"github.com/sepcy/zingatia/internal/agent"
+	"github.com/sepcy/zingatia/internal/clean"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/oauth"
 )
 
 const (

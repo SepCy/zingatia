@@ -54,7 +54,7 @@ Keep an order that carries meaning (priority order, the steps of a flow) and do 
 
 Every message `zing` and `zingd` show (output, errors, logs, and later the model summaries) is in
 ASD-STE100 Simplified Technical English: active voice, at most 20 words a sentence, approved words
-(`use`, not `utilize`), one instruction per sentence. `ste/ste_test.go` reads every string passed
+(`use`, not `utilize`), one instruction per sentence. `internal/ste/ste_test.go` reads every string passed
 to `fmt`, `errors` and `slog` calls and fails `make test` when a sentence breaks a rule. Model
 output must pass `ste.Check` before Zingatia shows it.
 

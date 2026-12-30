@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sepcy/zingatia/adapter"
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
-	"github.com/sepcy/zingatia/rules"
+	"github.com/sepcy/zingatia/internal/adapter"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/rules"
 )
 
 func TestWriteSummaries(t *testing.T) {

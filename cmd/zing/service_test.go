@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sepcy/zingatia/service"
+	"github.com/sepcy/zingatia/internal/service"
 )
 
 func TestManageServiceUse(t *testing.T) {

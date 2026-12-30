@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
 )
 
 func TestRunEmptyStore(t *testing.T) {

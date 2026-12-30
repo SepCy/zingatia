@@ -16,7 +16,7 @@ Other apps outside the Slack Marketplace [get one a minute][limits].
 1. Open <https://api.slack.com/apps?new_app=1> and select the choice with a [manifest][manifest].
 2. Select your workspace and click "Next".
 3. Select YAML. Replace the text with the content of
-   [adapter/slack/manifest.yaml](../adapter/slack/manifest.yaml). Click "Next", then "Create".
+   [internal/adapter/slack/manifest.yaml](../internal/adapter/slack/manifest.yaml). Click "Next", then "Create".
 4. Install the app to the workspace. Your workspace can ask an administrator to approve it first.
 5. Open "OAuth & Permissions" and copy the "User OAuth Token". It starts with `xoxp-`.
 

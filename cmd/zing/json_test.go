@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/core"
-	"github.com/sepcy/zingatia/core/store"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/core"
+	"github.com/sepcy/zingatia/internal/core/store"
 )
 
 func TestRunJSON(t *testing.T) {

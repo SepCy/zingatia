@@ -42,12 +42,12 @@ A test checks the messages in the Go code.
 ## Write an adapter
 
 An adapter reads one source and gives a list of items. It is a type with the two methods of
-`adapter.Source` in [adapter/adapter.go](adapter/adapter.go):
+`adapter.Source` in [internal/adapter/adapter.go](internal/adapter/adapter.go):
 
 - `ID` gives the short name of the source, for example `sentry`.
 - `Poll` gets the cursor of the last poll. It gives the items and the next cursor.
 
-[adapter/sentry/sentry.go](adapter/sentry/sentry.go) is a good example for a source with an API token.
+[internal/adapter/sentry/sentry.go](internal/adapter/sentry/sentry.go) is a good example for a source with an API token.
 
 1. Make `adapter/<name>/<name>.go` with a `Source` type and a `New` function.
 2. In `Poll`, ask the API and make one `core.Item` for each thing that can need the user.
@@ -62,9 +62,9 @@ An adapter reads one source and gives a list of items. It is a type with the two
 4. Put a time or an id in `Next` to continue from there in the next poll. It can be empty.
 5. When a request fails, return the error with the name of the source. Use `adapter.StatusError` for a
    wrong HTTP status, so that `zing doctor` can give advice. Never put a token in an error.
-6. Add the source to `Sources` in [config/config.go](config/config.go), and its settings to `.env.example`.
+6. Add the source to `Sources` in [internal/config/config.go](internal/config/config.go), and its settings to `.env.example`.
    For `zing init` and `zing add`, add one row to `connections` in [cmd/zing/init.go](cmd/zing/init.go).
-7. Add the display name to `tui/view.go`, `cmd/zing/watch.go` and `integrations/claude-code/zing-items.awk`.
+7. Add the display name to `internal/tui/view.go`, `cmd/zing/watch.go` and `integrations/claude-code/zing-items.awk`.
 8. Write the tests with `httptest` and invented data. Do not call the real API in a test.
 9. Add the source to the README, and tell the user which token to make and which scopes it needs.
 

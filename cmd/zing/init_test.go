@@ -15,9 +15,9 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/sepcy/zingatia/config"
-	"github.com/sepcy/zingatia/oauth"
-	"github.com/sepcy/zingatia/ste"
+	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/oauth"
+	"github.com/sepcy/zingatia/internal/ste"
 )
 
 // fakeTools answers as GitLab, Sentry, Fastmail, GitHub and Slack. Only the token "tok-good" works, and "tok-wide" can also write.
