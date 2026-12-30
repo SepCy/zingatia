@@ -102,9 +102,11 @@ the version.
 
 ## Try a beta
 
-A beta has a version such as `0.2.0-beta.1`. The install script never selects one by itself. Name the version:
+A beta has a version such as `0.2.0-beta.1`. The install script never selects one by itself. Use the script of the beta,
+because an older script does not install the desktop app, and name the version:
 
 ```sh
+curl -fsSLO https://github.com/sepcy/zingatia/releases/download/v0.2.0-beta.1/install.sh
 ZINGATIA_VERSION=0.2.0-beta.1 sh install.sh
 zing service install
 ```
