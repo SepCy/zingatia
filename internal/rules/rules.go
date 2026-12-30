@@ -50,6 +50,7 @@ func Fields(it core.Item) map[string]string {
 	return map[string]string{
 		"assigned_to_me":   strconv.FormatBool(s.AssignedToMe),
 		"author":           it.Author,
+		"automatic":        strconv.FormatBool(it.IsAutomatic()),
 		"bulk":             strconv.FormatBool(s.Bulk),
 		"container":        it.Container,
 		"env":              s.Env,
@@ -101,8 +102,15 @@ func (s Set) Apply(items []core.Item) {
 	}
 }
 
-// Match gives the first rule that matches the item.
+func (s Set) IsDefault() bool {
+	return s.File == defaultFile
+}
+
+// Match gives the first rule that matches the item. No rule matches a reminder, because the user asked for it.
 func (s Set) Match(it core.Item) (Rule, bool) {
+	if it.Source == core.SourceReminder {
+		return Rule{}, false
+	}
 	fields := Fields(it)
 	age := time.Since(it.Updated)
 	for _, r := range s.Rules {
@@ -116,6 +124,9 @@ func (s Set) Match(it core.Item) (Rule, bool) {
 func (s Set) Prioritize(it core.Item) core.Priority {
 	if r, ok := s.Match(it); ok {
 		return r.Priority
+	}
+	if it.Source == core.SourceReminder {
+		return core.ForYou
 	}
 	return core.FYI
 }

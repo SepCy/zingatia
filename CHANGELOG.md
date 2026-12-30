@@ -3,6 +3,38 @@
 This file lists what changes for the user in each version. The versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new minor version can change commands and settings.
 
+## Not released
+
+- The desktop app for Linux: a window with a dashboard and an inbox, and an icon in the tray. See [the desktop app](docs/desktop.md).
+- The Rules page in the app: choose for each person, tool and kind of work if Zingatia tells you at once, at your break or in the digest.
+- Projects in the app: put repositories, chats and people in a project, and show one project at a time.
+- Each window of the app has a button to close it that stays in view, also when the list in it is long.
+- Each project has a colour and a label in the Inbox, the calendar, the dashboard and the reports. Your own tasks can be in a project too, and finished work keeps its project.
+- Change the project of an item from its label in the app: for all of its repository or sender, or only for this item.
+- The calendar in the app: plan your tasks, items and meetings, and accept the suggestions of Zingatia. `zing plan` prints the plan.
+- You cannot plan a task at a time that is over. The calendar shows the past with stripes.
+- The calendar shows all 24 hours. Set your working hours and work days on the Rules page: Zingatia suggests work only in this time.
+- "Later" in the app: hide an item for 2 hours, until tomorrow, until next week, or until a day and a time that you choose.
+- Goals for the week in the app. Zingatia keeps time for them in the calendar.
+- The first setup in the app: connect your tools, make your projects and choose who can interrupt you, without a terminal.
+- Connect a tool or log in again on the Rules page, and add Zingatia to your coding agent from the app.
+- Reports in the app: what came in for you in the last 7 days, what waits the longest, who waits for you, and your focus.
+- Add the meetings of a calendar file (`.ics`) to the calendar in the app.
+- An agent can read your plan with `get_plan`. It can add a note to an item with `add_note` when you turn this on, also on the Rules page.
+- An agent can also change your plan and your goals when you turn this on. It can undo the last change of an agent, but never a change of yours. The calendar shows this change with "Undo". See [agents](docs/mcp.md#let-the-agent-change-your-plan).
+- An agent can also add a project, and put an item, its full repository or a task in a project. It never changes a priority with this. It can start a focus of at most 4 hours. See [agents](docs/mcp.md#let-the-agent-change-your-projects).
+- Chats in the app show the topic, the name and the time above each message, and the lists in it. A mail shows its subject and the name of the sender.
+- Automatic mail, such as receipts and login codes, is for information only. In the app, "Not important" and "Always show this sender" change this for one sender.
+- The first setup asks if the app starts when you log in. A switch on the Rules page changes it.
+- Reminders: `zing remind "Check the tax ID" tomorrow`. Zingatia tells you on that day. Your agent can save one too, and `c` starts an agent in its folder. Agents cannot read a reminder before that. See [reminders](docs/usage.md#reminders).
+- An item gives a notification again when "Later" or `zing snooze` ends, at your next break. Its age in the app starts again then.
+- "Focus for 1 h" in the app: only urgent items and reminders with an hour give a notification. The break and the digest wait until the end.
+- A finished item comes back only when it becomes more important. Before, an unread mail also came back when it was 3 days old.
+- The app tells you which package to install when GTK or WebKitGTK is missing, and shows the reason when it cannot start.
+- The dashboard says when Zingatia does not run in the background, with a button to start it.
+- Before a new version changes the tables of the database, Zingatia copies the database to `zingatia.db.old`. See [install](docs/install.md#go-back-to-an-older-version).
+- An old version of Zingatia tells you when a newer version wrote the database, and changes nothing. Version 0.1.0 does not do this yet.
+
 ## 0.1.0 (2026-12-30)
 
 The first public version, for developers on Linux (amd64 and arm64). There are programs for macOS too, but no

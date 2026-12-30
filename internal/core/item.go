@@ -15,6 +15,7 @@ type Item struct {
 	Key       string
 	Kind      Kind
 	Priority  Priority
+	Reminder  Reminder
 	Signals   Signals
 	Source    string
 	Title     string
@@ -32,9 +33,10 @@ type Fact struct {
 type Kind string
 
 const (
-	KindError   Kind = "error"
-	KindIssue   Kind = "issue"
-	KindMessage Kind = "message"
+	KindError    Kind = "error"
+	KindIssue    Kind = "issue"
+	KindMessage  Kind = "message"
+	KindReminder Kind = "reminder"
 )
 
 type Priority string
@@ -47,6 +49,20 @@ const (
 
 // Display order, most important first.
 var Priorities = []Priority{Urgent, ForYou, FYI}
+
+// SourceReminder is the source of the items that the user or an agent adds. No program polls it.
+const SourceReminder = "reminder"
+
+// Reminder has what only a reminder needs. It is empty for each other item.
+type Reminder struct {
+	// Due is when the reminder comes, or when it came.
+	Due    time.Time
+	Folder string
+	// Hour tells that the user chose the minute of Due, and not only the day.
+	Hour bool
+	// Shared tells that agents can read this reminder now.
+	Shared bool
+}
 
 type Signals struct {
 	AssignedToMe    bool   `json:"assigned_to_me,omitempty"`

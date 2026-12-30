@@ -1,0 +1,68 @@
+// The only file that knows Wails. The tests of the page use another one with example data.
+import { Call, Events } from "/wails/runtime.js";
+
+const call = (name, ...args) => Call.ByName("github.com/sepcy/zingatia/internal/app.App." + name, ...args);
+
+export const go = {
+	addProject: (name) => call("AddProject", name),
+	addToAgent: (id) => call("AddToAgent", id),
+	addTask: (task) => call("AddTask", task),
+	age: (age) => call("Age", age),
+	agentsWrite: (on) => call("AgentsWrite", on),
+	answer: (words) => call("Answer", words),
+	atLogin: (on) => call("AtLogin", on),
+	break: (id, on) => call("Break", id, on),
+	calendar: () => call("Calendar"),
+	client: (place, on) => call("Client", place, on),
+	closeGoals: () => call("CloseGoals"),
+	connect: (id, values) => call("Connect", id, values),
+	digestAt: (at, on) => call("DigestAt", at, on),
+	done: (key) => call("Done", key),
+	doneTask: (id) => call("DoneTask", id),
+	dropNote: (id, drop) => call("DropNote", id, drop),
+	dropProject: (id) => call("DropProject", id),
+	dropRule: (id) => call("DropRule", id),
+	dropTask: (id) => call("DropTask", id),
+	focus: (on) => call("Focus", on),
+	freeTime: (minutes) => call("FreeTime", minutes),
+	hours: (hours) => call("Hours", hours),
+	importCalendar: (words) => call("ImportCalendar", words),
+	join: (place, other) => call("Join", place, other),
+	later: (key, at) => call("Later", key, at),
+	linkTask: (id, goal) => call("LinkTask", id, goal),
+	moveItem: (key, project, alone) => call("MoveItem", key, project, alone),
+	moveTask: (id, start, minutes) => call("MoveTask", id, start, minutes),
+	notDone: (id) => call("NotDone", id),
+	oldGoals: () => call("OldGoals"),
+	open: (key) => call("Open", key),
+	openPage: (id, values) => call("OpenPage", id, values),
+	person: (place, level) => call("Person", place, level),
+	planItem: (key, start, minutes) => call("PlanItem", key, start, minutes),
+	planTask: (id) => call("PlanTask", id),
+	put: (place, project) => call("Put", place, project),
+	reports: () => call("Reports"),
+	runBackground: () => call("RunBackground"),
+	saveRule: (rule) => call("SaveRule", rule),
+	seen: (key) => call("Seen", key),
+	setGoals: (goals) => call("SetGoals", goals),
+	settings: () => call("Settings"),
+	setup: () => call("Setup"),
+	skipItem: (key) => call("SkipItem", key),
+	split: (place) => call("Split", place),
+	state: () => call("State"),
+	stopConnect: () => call("StopConnect"),
+	suggestProjects: () => call("SuggestProjects"),
+	taskProject: (id, project) => call("TaskProject", id, project),
+	tool: (source, on) => call("Tool", source, on),
+	tryRule: (rule) => call("TryRule", rule),
+	undo: () => call("Undo"),
+	undoChoice: () => call("UndoChoice"),
+	undoPlan: () => call("UndoPlan"),
+	unplan: (id) => call("Unplan", id),
+	work: (rule, level) => call("Work", rule, level),
+};
+
+export const onChange = (run) => Events.On("changed", run);
+// Go shows the main window, and sends it the item to show.
+export const onShow = (run) => Events.On("show", (event) => run([event.data].flat()[0] ?? ""));
+export const showWindow = (key) => Events.Emit("show-window", key);

@@ -43,7 +43,12 @@ jobs:
         with:
           name: dist
           path: dist
-      - run: gh release create "$TAG" --generate-notes --verify-tag dist/*.tar.gz dist/SHA256SUMS dist/install.sh
+      # install.sh takes the newest release, and GitHub leaves out a pre-release there.
+      - run: |
+          case $TAG in
+          *-*) set -- --prerelease ;;
+          esac
+          gh release create "$TAG" "$@" --generate-notes --verify-tag dist/*.tar.gz dist/SHA256SUMS dist/install.sh
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

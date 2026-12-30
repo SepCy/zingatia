@@ -20,7 +20,8 @@ Zingatia holds two valuable things: the tokens of your tools, and the text of yo
 ### Zingatia stays on your computer
 
 - It has no server and no telemetry. It connects only to the sources that you set up.
-- `zing auth gmail` opens a port on `127.0.0.1` for the login. No other command opens a port.
+- The login of Gmail opens a port on `127.0.0.1` until the login ends, in `zing auth gmail` and in the desktop app. Nothing else
+  opens a port.
 - The browser login of GitHub, GitLab and Sentry uses a code (the device flow). Your computer talks directly to
   the tool. The program holds only the public client ID of Zingatia, and no secret.
 

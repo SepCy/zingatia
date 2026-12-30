@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 	"runtime"
 	"slices"
 
@@ -21,7 +19,7 @@ func manageService(ctx context.Context, args []string, in io.Reader, out io.Writ
 	if len(rest) != 1 {
 		return errServiceUse
 	}
-	m, err := newManager(runtime.GOOS, in, out)
+	m, err := service.New(runtime.GOOS, in, out)
 	if err != nil {
 		return err
 	}
@@ -38,43 +36,4 @@ func manageService(ctx context.Context, args []string, in io.Reader, out io.Writ
 		return m.Uninstall(ctx)
 	}
 	return errServiceUse
-}
-
-func newManager(goos string, in io.Reader, out io.Writer) (service.Manager, error) {
-	program, err := os.Executable()
-	if err != nil {
-		return service.Manager{}, fmt.Errorf("service: %w", err)
-	}
-	m := service.Manager{Bin: filepath.Dir(program), Env: folders(), In: in, Out: out}
-	if goos == "darwin" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return service.Manager{}, fmt.Errorf("service: %w", err)
-		}
-		m.System = service.Launchd{
-			Launchctl: service.RunLaunchctl,
-			Logs:      filepath.Join(home, "Library", "Logs", "Zingatia"),
-			UID:       os.Getuid(),
-		}
-		m.UnitDir = filepath.Join(home, "Library", "LaunchAgents")
-		return m, nil
-	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return service.Manager{}, fmt.Errorf("service: %w", err)
-	}
-	m.System = service.Systemd{Systemctl: service.RunSystemctl}
-	m.UnitDir = filepath.Join(dir, "systemd", "user")
-	return m, nil
-}
-
-// systemd and launchd do not read ~/.bashrc. Without these, zingd can use a different data folder than zing.
-func folders() []string {
-	var env []string
-	for _, key := range []string{"XDG_CONFIG_HOME", "XDG_DATA_HOME"} {
-		if dir := os.Getenv(key); filepath.IsAbs(dir) {
-			env = append(env, key+"="+dir)
-		}
-	}
-	return env
 }

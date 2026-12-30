@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sepcy/zingatia/internal/core"
 )
@@ -52,6 +53,32 @@ func TestShare(t *testing.T) {
 	}
 	if _, err := New([]string{"gitlab"}, nil); err == nil || !strings.Contains(err.Error(), `"gitlab" is not a mail or chat source`) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestAReminderIsPrivateUntilTheUserSharesIt(t *testing.T) {
+	it := chat(core.SourceReminder)
+	it.Kind = core.KindReminder
+	it.Reminder = core.Reminder{Due: time.Date(2026, 12, 30, 9, 0, 0, 0, time.Local), Folder: "/home/me/secret", Hour: true}
+	got, ok := (Policy{}).Item(it)
+	want := core.Item{
+		Facts: []core.Fact{{Label: "Day", Value: "Wednesday 30 December 2026"}}, Key: it.Key, Kind: it.Kind, Priority: it.Priority,
+		Reminder: core.Reminder{Due: it.Reminder.Due}, Source: it.Source, Title: "Private reminder",
+	}
+	if !ok || !reflect.DeepEqual(got, want) || (Policy{}).Readable(it) {
+		t.Errorf("a new reminder = %+v, want %+v", got, want)
+	}
+	every, err := New([]string{core.SourceReminder}, nil)
+	if err != nil || !every.Readable(it) || every.Readable(chat("slack")) {
+		t.Errorf("the choice reminder does not share the reminders only: %v", err)
+	}
+	it.Reminder.Shared = true
+	if got, ok := (Policy{}).Item(it); !ok || got.Title != it.Title || got.Body != it.Body {
+		t.Errorf("a shared reminder = %+v, %t", got, ok)
+	}
+	hidden, err := New(nil, []string{core.SourceReminder})
+	if err != nil || hidden.Readable(it) {
+		t.Errorf("a hidden reminder is readable, %v", err)
 	}
 }
 

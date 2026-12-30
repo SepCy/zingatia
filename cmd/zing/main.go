@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -105,6 +106,10 @@ func runWithStore(ctx context.Context, cmd string, args []string, out io.Writer)
 		return serveMCP(ctx, st, args[1:])
 	case "open":
 		return openItem(ctx, st, args[1:], out)
+	case "plan":
+		return printPlan(ctx, st, args[1:], out)
+	case "remind":
+		return remind(ctx, st, args[1:], out)
 	case "seen":
 		return markSeen(ctx, st, args[1:], out)
 	case "snooze":
@@ -120,7 +125,7 @@ func runWithStore(ctx context.Context, cmd string, args []string, out io.Writer)
 	case "watch":
 		return watch(ctx, st, args[1:])
 	default:
-		return fmt.Errorf("zing does not know the command %q. It knows --json, add, auth, count, digest, doctor, done, explain, init and mcp. It also knows open, seen, service, snooze, sync, telegram, ui, undo, version and watch.", cmd)
+		return fmt.Errorf("zing does not know the command %q. It knows --json, add, auth, count, digest, doctor, done, explain, init and mcp. It also knows open, plan, remind, seen, service, snooze, sync, telegram, ui, undo, version and watch.", cmd)
 	}
 }
 
@@ -161,15 +166,33 @@ func visible(ctx context.Context, st *store.Store, out io.Writer) ([]core.Item, 
 func printItems(items []core.Item, out io.Writer) error {
 	w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
 	room := titleRoom(items, width(out))
-	var current core.Priority
+	// The store sorts by priority, and a reminder is for the user. So only that part changes its order.
+	items = slices.Clone(items)
+	slices.SortStableFunc(items, func(a, b core.Item) int { return cmp.Compare(position(a), position(b)) })
+	current := ""
 	for _, it := range items {
-		if it.Priority != current {
-			current = it.Priority
-			fmt.Fprintln(w, strings.ToUpper(headings[current]))
+		if h := heading(it); h != current {
+			current = h
+			fmt.Fprintln(w, strings.ToUpper(current))
 		}
 		fmt.Fprintf(w, "  %s\t%s\t%s\t%s\n", clean.Line(it.Key), clean.Line(it.Container), cut(it.Title, room), digest.Age(it.Updated, time.Now()))
 	}
 	return w.Flush()
+}
+
+func position(it core.Item) int {
+	if it.Source == core.SourceReminder {
+		// Between urgent and for you.
+		return 1
+	}
+	return 2 * slices.Index(core.Priorities, it.Priority)
+}
+
+func heading(it core.Item) string {
+	if it.Source == core.SourceReminder {
+		return "Reminders"
+	}
+	return headings[it.Priority]
 }
 
 func terminal(out io.Writer) bool {
@@ -285,7 +308,7 @@ func explain(ctx context.Context, st *store.Store, args []string, out io.Writer)
 	if len(args) != 1 || args[0] == "" {
 		return errors.New("zing explain needs one item key. For example: zing explain SHOP-2AF.")
 	}
-	set, err := config.Rules()
+	set, err := activeRules(ctx, st)
 	if err != nil {
 		return err
 	}
@@ -315,8 +338,12 @@ func explain(ctx context.Context, st *store.Store, args []string, out io.Writer)
 		return err
 	}
 	now := set.Prioritize(it)
-	if r, ok := set.Match(it); ok {
+	if r, ok := set.Match(it); ok && r.Line == 0 {
+		fmt.Fprintf(out, "The choice %q in the desktop app gives the priority %s.\n", clean.Line(r.Name), now)
+	} else if ok {
 		fmt.Fprintf(out, "The rule %q (%s, line %d) gives the priority %s.\n", r.Name, set.File, r.Line, now)
+	} else if it.Source == core.SourceReminder {
+		fmt.Fprintln(out, "A reminder is always for you.")
 	} else {
 		fmt.Fprintf(out, "No rule in %s matches, so the priority is %s.\n", set.File, now)
 	}
@@ -414,6 +441,19 @@ func parseUntil(text string, now time.Time) (time.Time, error) {
 	return until, nil
 }
 
+// activeRules gives the rules that decide now: the choices of the desktop app, then the rules file.
+func activeRules(ctx context.Context, st *store.Store) (rules.Set, error) {
+	set, err := config.Rules()
+	if err != nil {
+		return rules.Set{}, err
+	}
+	chosen, err := st.Choices(ctx)
+	if err != nil {
+		return rules.Set{}, err
+	}
+	return chosen.Rules(set), nil
+}
+
 // After six days, a day name alone can mean two different days.
 func untilText(until, now time.Time) string {
 	if until.After(now.AddDate(0, 0, 6)) {
@@ -445,7 +485,7 @@ func ui(ctx context.Context, st *store.Store, args []string) error {
 	if len(args) != 0 {
 		return errors.New("zing ui does not take an item. Use zing ui.")
 	}
-	set, err := config.Rules()
+	set, err := activeRules(ctx, st)
 	if err != nil {
 		return err
 	}

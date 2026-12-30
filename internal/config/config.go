@@ -208,6 +208,22 @@ func MCPActions() (bool, error) {
 	}
 }
 
+// SaveMCPActions changes the settings file. An agent that already runs keeps its tools until its next session.
+func SaveMCPActions(on bool) error {
+	const key = "ZINGATIA_MCP_ACTIONS"
+	if FromEnvironment(key) {
+		return fmt.Errorf("%s comes from the environment of zing. Change it there.", key)
+	}
+	value := "off"
+	if on {
+		value = "on"
+	}
+	if err := SaveSettings(map[string]string{key: value}); err != nil {
+		return err
+	}
+	return Setenv(key, value)
+}
+
 func Outlook() (outlook.Config, error) {
 	id := env("OUTLOOK_CLIENT_ID", outlookClientID)
 	if id == "" {

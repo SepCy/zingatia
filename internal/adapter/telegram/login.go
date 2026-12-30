@@ -23,6 +23,22 @@ var phonePattern = regexp.MustCompile(`^\+[1-9][0-9]{6,14}$`)
 
 var errNoAccount = errors.New("this phone number has no Telegram account. Make the account in a Telegram app first.")
 
+// A Question is what Telegram needs from the user during a login.
+type Question string
+
+const (
+	Code     Question = "code"
+	Password Question = "password"
+	Phone    Question = "phone"
+)
+
+// Ask gets the answer of the user. again tells that the last answer was wrong.
+type Ask func(ctx context.Context, q Question, again bool) (string, error)
+
+type flow struct {
+	ask Ask
+}
+
 type prompt struct {
 	fd  int
 	in  *bufio.Reader
@@ -34,15 +50,19 @@ func Login(ctx context.Context, cfg Config, in *os.File, out io.Writer) error {
 	if !term.IsTerminal(fd) {
 		return errors.New("zing auth telegram needs a terminal. Run it from a terminal, not from a script.")
 	}
+	return LoginWith(ctx, cfg, prompt{fd: fd, in: bufio.NewReader(in), out: out}.ask, out)
+}
+
+// LoginWith asks through a function, so a window can ask too.
+func LoginWith(ctx context.Context, cfg Config, ask Ask, out io.Writer) error {
 	if err := os.MkdirAll(filepath.Dir(cfg.Session), 0o700); err != nil {
 		return err
 	}
 	path := cfg.Session
 	cfg.Session = draftSession(path)
-	p := prompt{fd: fd, in: bufio.NewReader(in), out: out}
 	client := newClient(cfg)
 	err := client.Run(ctx, func(ctx context.Context) error {
-		if err := client.Auth().IfNecessary(ctx, auth.NewFlow(p, auth.SendCodeOptions{})); err != nil {
+		if err := client.Auth().IfNecessary(ctx, auth.NewFlow(flow{ask}, auth.SendCodeOptions{})); err != nil {
 			return err
 		}
 		self, err := client.Self(ctx)
@@ -80,42 +100,54 @@ func keepSession(draft, path string) error {
 	return os.Rename(draft, path)
 }
 
-func (p prompt) AcceptTermsOfService(context.Context, tg.HelpTermsOfService) error {
+func (flow) AcceptTermsOfService(context.Context, tg.HelpTermsOfService) error {
 	return errNoAccount
 }
 
-func (p prompt) Code(context.Context, *tg.AuthSentCode) (string, error) {
-	return p.line("Code from Telegram: ")
+func (f flow) Code(ctx context.Context, _ *tg.AuthSentCode) (string, error) {
+	return f.ask(ctx, Code, false)
 }
 
-func (p prompt) Password(context.Context) (string, error) {
-	fmt.Fprint(p.out, "Two-step verification password: ")
-	b, err := term.ReadPassword(p.fd)
-	fmt.Fprintln(p.out)
-	return string(b), err
+func (f flow) Password(ctx context.Context) (string, error) {
+	return f.ask(ctx, Password, false)
 }
 
 // Telegram rejects a number without the country code, so ask again before it can fail.
-func (p prompt) Phone(context.Context) (string, error) {
-	for {
-		s, err := p.line("Phone number with the country code, for example +255712345678: ")
+func (f flow) Phone(ctx context.Context) (string, error) {
+	for again := false; ; again = true {
+		s, err := f.ask(ctx, Phone, again)
 		if err != nil {
 			return "", err
 		}
 		if number, ok := phoneNumber(s); ok {
 			return number, nil
 		}
-		fmt.Fprintln(p.out, "Start the number with + and the country code, for example +49 for Germany.")
 	}
+}
+
+func (flow) SignUp(context.Context) (auth.UserInfo, error) {
+	return auth.UserInfo{}, errNoAccount
+}
+
+func (p prompt) ask(_ context.Context, q Question, again bool) (string, error) {
+	switch q {
+	case Password:
+		fmt.Fprint(p.out, "Two-step verification password: ")
+		b, err := term.ReadPassword(p.fd)
+		fmt.Fprintln(p.out)
+		return string(b), err
+	case Phone:
+		if again {
+			fmt.Fprintln(p.out, "Start the number with + and the country code, for example +49 for Germany.")
+		}
+		return p.line("Phone number with the country code, for example +255712345678: ")
+	}
+	return p.line("Code from Telegram: ")
 }
 
 func phoneNumber(s string) (string, bool) {
 	number := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(s)
 	return number, phonePattern.MatchString(number)
-}
-
-func (p prompt) SignUp(context.Context) (auth.UserInfo, error) {
-	return auth.UserInfo{}, errNoAccount
 }
 
 func (p prompt) line(question string) (string, error) {

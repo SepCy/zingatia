@@ -18,6 +18,10 @@ Your file replaces all of the default rules. It does not add to them. To start, 
 or `make down up` in a copy of the repo.
 If the file has an error, `zingd` stops and shows the file, the line, the rule and the field.
 
+A [reminder](usage.md#reminders) is always for you. No rule changes this.
+
+Your choices on the Rules page of [the desktop app](desktop.md) come before all of these rules.
+
 ## The format
 
 The file is a list of rules. Each rule has three fields:
@@ -46,6 +50,7 @@ because other people write that text.
 | --- | --- | --- |
 | `assigned_to_me` | `true` or `false` | A GitLab to-do assigns the issue to you. |
 | `author` | text | A GitLab user name (`ana`), or a mail sender (`Ana <ana@example.com>`). |
+| `automatic` | `true` or `false` | The address of the sender is one of a program, such as `no-reply@` or `notifications@`. |
 | `bulk` | `true` or `false` | The mail has a List-Unsubscribe header. |
 | `container` | text | The Sentry project, the GitLab project, the GitHub repository, `inbox`, the chat name. |
 | `env` | text | `production`, `staging` |
@@ -102,7 +107,7 @@ moves to `fyi` when it gets old, also when its source does not send it again.
   priority: for_you
 
 - name: mail to me
-  when: {bulk: false, to_me: true, updated_within: 3d}
+  when: {automatic: false, bulk: false, to_me: true, updated_within: 3d}
   priority: for_you
 
 - name: everything else

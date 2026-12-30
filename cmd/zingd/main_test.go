@@ -147,6 +147,32 @@ func TestServeRefreshesSummaries(t *testing.T) {
 	}
 }
 
+// Later ends for each item with news, so the files name the item again.
+func TestRefreshEndsASnooze(t *testing.T) {
+	ctx, dir := context.Background(), t.TempDir()
+	st, err := store.Open(filepath.Join(dir, "zingatia.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	it := core.Item{Key: "WEB-1", Kind: core.KindError, Priority: core.Urgent, Title: "Checkout fails", Updated: time.Now().Add(-time.Hour)}
+	if err := st.Upsert(ctx, []core.Item{it}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.MarkSeen(ctx, []core.Item{it}); err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(-time.Second)
+	if err := st.Snooze(ctx, "WEB-1", until); err != nil {
+		t.Fatal(err)
+	}
+	refresh(ctx, st, dir)
+	got, err := os.ReadFile(filepath.Join(dir, "new.tsv"))
+	if want := "\t" + until.UTC().Format(time.RFC3339) + "\t"; err != nil || !strings.HasPrefix(string(got), "urgent\tWEB-1\t") || !strings.Contains(string(got), want) {
+		t.Errorf("new.tsv = %q, %v, want WEB-1 with the time %q", got, err, want)
+	}
+}
+
 type slowSource struct {
 	release chan struct{}
 }

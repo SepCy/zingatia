@@ -38,6 +38,10 @@ func TestDefaults(t *testing.T) {
 			t.Errorf("%+v, 4 days old: got %q, want fyi", signals, got)
 		}
 	}
+	receipt := core.Item{Author: "Shop <no-reply@shop.example>", Kind: core.KindMessage, Signals: core.Signals{ToMe: true}, Updated: time.Now()}
+	if got := set.Prioritize(receipt); got != core.FYI {
+		t.Errorf("automatic mail: got %q, want fyi", got)
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := set.Prioritize(core.Item{Signals: tt.signals, Updated: time.Now()}); got != tt.want {
@@ -90,6 +94,17 @@ func TestMatch(t *testing.T) {
 	}
 	if got := set.Prioritize(core.Item{}); got != core.FYI {
 		t.Errorf("no match gives %q, want %q", got, core.FYI)
+	}
+}
+
+// No rule can hide what the user asked for, also not a rule that matches all items.
+func TestAReminderIsAlwaysForTheUser(t *testing.T) {
+	it := core.Item{Kind: core.KindReminder, Source: core.SourceReminder}
+	every := Set{Rules: []Rule{{Name: "all", Priority: core.FYI}}}
+	for _, set := range []Set{{}, Default(), every} {
+		if _, ok := set.Match(it); ok || set.Prioritize(it) != core.ForYou {
+			t.Errorf("the rules %v give %q", set.Rules, set.Prioritize(it))
+		}
 	}
 }
 

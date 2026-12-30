@@ -23,7 +23,7 @@
   priority: for_you
 
 - name: mail to me
-  when: {bulk: false, to_me: true, updated_within: 3d}
+  when: {automatic: false, bulk: false, to_me: true, updated_within: 3d}
   priority: for_you
 
 - name: everything else

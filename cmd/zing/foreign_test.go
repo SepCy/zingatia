@@ -37,7 +37,7 @@ func TestForeignText(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := "gitlab:app" + bad + "#7"
-	for _, args := range [][]string{nil, {"digest"}, {"explain", key}, {"snooze", key, "1h"}, {"undo"}, {"done", key}} {
+	for _, args := range [][]string{nil, {"digest"}, {"plan"}, {"explain", key}, {"snooze", key, "1h"}, {"undo"}, {"done", key}} {
 		var out strings.Builder
 		if err := run(context.Background(), args, &out); err != nil {
 			t.Fatalf("zing %q: %v", args, err)

@@ -8,6 +8,8 @@ the database every 10 seconds. It needs a Linux desktop and the `gdbus` command,
 
 - An urgent item gives a notification at once.
 - The new items for you wait for a break. Then one notification lists them.
+- A [reminder](usage.md#reminders) with an hour gives a notification at that hour, also in a focus. A reminder without an hour waits for a break.
+- An item that you hid gives a notification again when its time is over, at your next break.
 - The new items for information wait for the digest.
 
 Click a notification about one item to open the item in your browser and mark it as seen.

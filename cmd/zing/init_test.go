@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/connect"
 	"github.com/sepcy/zingatia/internal/oauth"
 	"github.com/sepcy/zingatia/internal/ste"
 )
@@ -318,7 +319,7 @@ func TestGuideGitHubCompanyServer(t *testing.T) {
 	path := newSettings(t, "GITHUB_URL="+url+"\n")
 	p, out := newPrompter(t, "tok-good\nn\n")
 	p.device = fakeDevice("https://github.example", "")
-	if err := guide(context.Background(), p, connections[3:4]); err != nil {
+	if err := guide(context.Background(), p, connect.Tools[3:4]); err != nil {
 		t.Fatal(err)
 	}
 	want := "GITHUB_URL=" + url + "\nGITHUB_NOTIFICATIONS_TOKEN=tok-good\n"
@@ -343,7 +344,7 @@ func TestGuideKeepsAnOldLogin(t *testing.T) {
 	path := newSettings(t, old)
 	fakeLogin(t, "gmail")
 	p, out := newPrompter(t, "wrong\n\nn\nn\n")
-	if err := guide(context.Background(), p, []connection{connections[6]}); err != nil {
+	if err := guide(context.Background(), p, []connect.Tool{connect.Tools[6]}); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(path); string(got) != old {
@@ -364,7 +365,7 @@ func TestGuideOpensEachPageOneTime(t *testing.T) {
 		opened = append(opened, address)
 		return nil
 	}
-	if err := guide(context.Background(), p, connections[:1]); err != nil {
+	if err := guide(context.Background(), p, connect.Tools[:1]); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{url + "/-/user_settings/personal_access_tokens?name=Zingatia&scopes=read_api"}; !slices.Equal(opened, want) {
@@ -377,7 +378,7 @@ func TestGuideOpensEachPageOneTime(t *testing.T) {
 
 func TestPick(t *testing.T) {
 	for _, word := range []string{"fastmail", "Fastmail", "jmap"} {
-		if got, err := pick([]string{word}); err != nil || len(got) != 1 || got[0].id != "jmap" {
+		if got, err := pick([]string{word}); err != nil || len(got) != 1 || got[0].ID != "jmap" {
 			t.Errorf("pick(%s) = %v, %v", word, got, err)
 		}
 	}
@@ -416,9 +417,9 @@ func newSettings(t *testing.T, text string) string {
 
 func settingNames() []string {
 	var names []string
-	for _, c := range connections {
-		for _, f := range c.fields {
-			names = append(names, f.key)
+	for _, c := range connect.Tools {
+		for _, f := range c.Fields {
+			names = append(names, f.Key)
 		}
 	}
 	return names
@@ -500,15 +501,15 @@ func TestSetupNeedsATerminal(t *testing.T) {
 
 // The test in the package ste reads only the text inside a call, and these texts are in a table.
 func TestConnectionTexts(t *testing.T) {
-	for _, c := range connections {
-		texts := []string{c.help, c.name}
-		for _, f := range c.fields {
-			texts = append(texts, f.help, f.label)
+	for _, c := range connect.Tools {
+		texts := []string{c.Help, c.Name}
+		for _, f := range c.Fields {
+			texts = append(texts, f.Help, f.Label)
 		}
 		for _, text := range texts {
 			for _, line := range strings.Split(text, "\n") {
 				for _, p := range ste.Check(line) {
-					t.Errorf("%s: %s: %q", c.id, p.Reason, p.Sentence)
+					t.Errorf("%s: %s: %q", c.ID, p.Reason, p.Sentence)
 				}
 			}
 		}
@@ -763,7 +764,7 @@ func TestSafePage(t *testing.T) {
 		"javascript:alert(1)":                         false,
 	}
 	for page, want := range tests {
-		if got := safePage(page); got != want {
+		if got := connect.SafePage(page); got != want {
 			t.Errorf("safePage(%q) = %v, want %v", page, got, want)
 		}
 	}
@@ -777,7 +778,7 @@ func TestWithoutCommand(t *testing.T) {
 		{"a\nb. The service has a fault.", "a b. The service has a fault."},
 	}
 	for _, tt := range tests {
-		if got := withoutCommand(tt.text); got != tt.want {
+		if got := connect.WithoutCommand(tt.text); got != tt.want {
 			t.Errorf("withoutCommand(%q) = %q, want %q", tt.text, got, tt.want)
 		}
 	}

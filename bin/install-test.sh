@@ -30,6 +30,13 @@ release() {
 		for program in zing zingd; do
 			printf '#!/bin/sh\necho %s %s %s\n' "$program" "$2" "${platform#linux_}" > "$root/$name/$program"
 		done
+		case $platform$2 in
+		linux*0.2.0)
+			mkdir -p "$root/$name/assets"
+			cp "$root/$name/zing" "$root/$name/zing-app"
+			echo icon > "$root/$name/assets/icon.svg"
+			;;
+		esac
 		echo "$2" > "$root/$name/integrations/bash/zing.bash"
 		tar -C "$root" -czf "$root/site/$1/$name.tar.gz" "$name"
 	done
@@ -62,6 +69,10 @@ out=$(install A=)
 check "the newest version runs" "$("$home/.local/bin/zing") $("$home/.local/bin/zingd")" "zing 0.2.0 amd64 zingd 0.2.0 amd64"
 check "the integrations are in the data folder" "$(cat "$home/.local/share/zingatia/integrations/bash/zing.bash")" 0.2.0
 check "only the user can read the data folder" "$(stat -c %a "$home/.local/share/zingatia")" 700
+menu="$home/.local/share/applications/io.github.sepcy.zingatia.desktop"
+has "the menu starts the app" "$(cat "$menu")" "Exec=\"$home/.local/bin/zing-app\""
+check "the menu file has no indent" "$(head -1 "$menu")" "[Desktop Entry]"
+check "the menu has an icon" "$(cat "$home/.local/share/icons/hicolor/scalable/apps/io.github.sepcy.zingatia.svg")" icon
 has "the output gives the next step" "$out" "Run zing init"
 has "the output tells about PATH" "$out" "export PATH=\"$home/.local/bin:"
 has "Linux uses bash" "$out" "~/.bashrc"
@@ -69,7 +80,7 @@ echo mine > "$home/.local/share/zingatia/zingatia.db"
 install ZINGATIA_VERSION=v0.1.0 > /dev/null
 check "ZINGATIA_VERSION gives another version" "$("$home/.local/bin/zing")" "zing 0.1.0 amd64"
 check "a second install keeps the data" "$(cat "$home/.local/share/zingatia/zingatia.db")" mine
-check "no temporary file stays" "$(ls -A "$home/.local/bin" | tr '\n' ' ')" "zing zingd "
+check "no temporary file stays" "$(ls -A "$home/.local/bin" | tr '\n' ' ')" "zing zing-app zingd "
 
 fake_uname Linux aarch64
 new_home 2

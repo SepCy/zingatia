@@ -6,7 +6,6 @@ import (
 	"image/color"
 	"strconv"
 	"strings"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -14,13 +13,11 @@ import (
 	"github.com/sepcy/zingatia/internal/clean"
 	"github.com/sepcy/zingatia/internal/core"
 	"github.com/sepcy/zingatia/internal/digest"
+	"github.com/sepcy/zingatia/internal/polls"
 )
 
 // Under this width, the list and the preview do not fit side by side.
 const wideLayout = 100
-
-// zingd polls every few minutes, so an older poll means that zingd does not run.
-const stalePoll = 15 * time.Minute
 
 // Under this width, the keys line has no room for undo. The text after done and snooze names that key.
 const undoWidth = 91
@@ -46,17 +43,6 @@ var priorityColors = map[core.Priority]color.Color{
 	core.FYI:    lipgloss.Color("8"),
 	core.ForYou: lake,
 	core.Urgent: apricot,
-}
-
-var sourceNames = map[string]string{
-	"github":   "GitHub",
-	"gitlab":   "GitLab",
-	"gmail":    "Gmail",
-	"jmap":     "Fastmail",
-	"outlook":  "Outlook",
-	"sentry":   "Sentry",
-	"slack":    "Slack",
-	"telegram": "Telegram",
 }
 
 var (
@@ -142,7 +128,7 @@ func (m model) pollText() []string {
 	switch {
 	case m.polled.IsZero():
 		parts = append(parts, warn.Render("zingd did not poll yet"))
-	case now.Sub(m.polled) > stalePoll:
+	case now.Sub(m.polled) > polls.Stale:
 		parts = append(parts, warn.Render("zingd polled "+digest.Age(m.polled, now)+" ago"))
 	default:
 		parts = append(parts, dim.Render("polled "+digest.Age(m.polled, now)+" ago"))
@@ -282,22 +268,13 @@ func personName(author string) string {
 
 // origin names the source, then the chat or project and the author, without the parts that the source does not give.
 func origin(it core.Item, author string) string {
-	parts := []string{sourceName(it.Source)}
+	parts := []string{core.SourceName(clean.Line(it.Source))}
 	for _, p := range []string{it.Container, author} {
 		if p = clean.Line(p); p != "" {
 			parts = append(parts, p)
 		}
 	}
 	return strings.Join(parts, " · ")
-}
-
-func sourceName(source string) string {
-	name := clean.Line(source)
-	label, ok := sourceNames[name]
-	if !ok {
-		label = name
-	}
-	return label
 }
 
 func (m model) statusLine() string {

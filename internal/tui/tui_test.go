@@ -3,7 +3,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -288,6 +287,25 @@ func TestLongList(t *testing.T) {
 	}
 }
 
+// The end of a snooze is news without a new event, so the user must see the item again.
+func TestAnItemThatComesBackIsSeenAgain(t *testing.T) {
+	ctx := context.Background()
+	m, st := testModel(t)
+	if err := st.Snooze(ctx, "sentry:fresh", time.Now().Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.EndSnoozes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if unseen, err := st.Unseen(ctx); err != nil || !slices.Contains(keysOf(unseen), "sentry:fresh") {
+		t.Fatalf("unseen = %v, %v, want sentry:fresh", keysOf(unseen), err)
+	}
+	run(t, m, m.load())
+	if unseen, err := st.Unseen(ctx); err != nil || slices.Contains(keysOf(unseen), "sentry:fresh") {
+		t.Errorf("unseen = %v, %v: the cursor is on sentry:fresh", keysOf(unseen), err)
+	}
+}
+
 func TestReloadKeepsSelection(t *testing.T) {
 	m, st := testModel(t)
 	m = press(t, m, "3")
@@ -301,20 +319,6 @@ func TestReloadKeepsSelection(t *testing.T) {
 	}
 	if m.visible()[0].Key != "sentry:new" {
 		t.Errorf("first item %q, want the new item sentry:new", m.visible()[0].Key)
-	}
-}
-
-func TestPollState(t *testing.T) {
-	dir := t.TempDir()
-	if polled, failing := pollState(dir); !polled.IsZero() || failing != nil {
-		t.Errorf("without failing.txt: %v, %q, want no poll", polled, failing)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "failing.txt"), []byte("gmail \x1b[2Jtelegram\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	polled, failing := pollState(dir)
-	if polled.IsZero() || !slices.Equal(failing, []string{"gmail", "[2Jtelegram"}) {
-		t.Errorf("pollState = %v, %q", polled, failing)
 	}
 }
 

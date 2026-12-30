@@ -49,8 +49,9 @@ the merge requests that are urgent or for you, 10 in one request. The time needs
 
 ## 5. MCP server
 
-- `zing mcp` offers `list_items`, `get_item`, `done` and `snooze` through stdin and stdout, with the
+- `zing mcp` offers `list_items`, `get_item`, `get_plan`, `add_note`, `done` and `snooze` through stdin and stdout, with the
   official Go SDK. `done` and `snooze` are off until the user turns them on.
+- Tools for the plan and its goals, such as `add_task` and `undo_plan`, are off in the same way. So are the tools for projects and focus, such as `set_project` and `set_focus`.
 - Text from other people goes in a labelled field, as in `zing --json`.
 
 **Done when:** Claude Code and one other agent can list and read items.

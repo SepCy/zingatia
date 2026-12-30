@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/sepcy/zingatia/internal/adapter"
+	"github.com/sepcy/zingatia/internal/choices"
 	"github.com/sepcy/zingatia/internal/core"
 	"github.com/sepcy/zingatia/internal/core/store"
 	"github.com/sepcy/zingatia/internal/rules"
@@ -176,5 +177,33 @@ func TestRunReportsEachSource(t *testing.T) {
 	}
 	if len(got) != 2 || got["a"] != nil || !errors.Is(got["b"], broken) {
 		t.Errorf("done got %v", got)
+	}
+}
+
+func TestRunUsesTheChoices(t *testing.T) {
+	ctx := context.Background()
+	st, err := store.Open(filepath.Join(t.TempDir(), "zingatia.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	item := func(source string) adapter.Result {
+		return adapter.Result{Complete: true, Items: []core.Item{{Key: source + ":1", Kind: core.KindError, Source: source, Updated: time.Now()}}}
+	}
+	err = st.EditChoices(ctx, rules.Default(), func(c *choices.Choices) error {
+		c.Off = []string{"slack"}
+		c.Own = []choices.Rule{{Priority: core.Urgent, What: choices.Error}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sources := []adapter.Source{&fakeSource{err: errors.New("this source is off"), id: "slack"}, &fakeSource{id: "sentry", result: item("sentry")}}
+	if err := Run(ctx, st, sources, rules.Default(), nil); err != nil {
+		t.Error(err)
+	}
+	it, err := st.Find(ctx, "sentry:1")
+	if err != nil || it.Priority != core.Urgent {
+		t.Errorf("item = %+v, %v", it, err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/sepcy/zingatia/internal/adapter"
+	"github.com/sepcy/zingatia/internal/connect"
 	"github.com/sepcy/zingatia/internal/oauth"
 )
 
@@ -191,7 +192,7 @@ func TestExplainFailure(t *testing.T) {
 		{"control characters", "sentry", errors.New("a\x1b[2J\nb."), "a[2J b."},
 	}
 	for _, tt := range tests {
-		if got := explainFailure(tt.source, tt.err); got != tt.want {
+		if got := connect.Explain(tt.source, tt.err); got != tt.want {
 			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
 		}
 	}

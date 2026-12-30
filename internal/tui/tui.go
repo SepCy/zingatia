@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/sepcy/zingatia/internal/clean"
 	"github.com/sepcy/zingatia/internal/core"
 	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/polls"
 	"github.com/sepcy/zingatia/internal/rules"
 	"github.com/sepcy/zingatia/internal/share"
 )
@@ -63,16 +63,17 @@ type tickMsg struct{}
 
 // The order is the order on the screen: the section that needs the user most comes first.
 const (
-	urgentSection   = "Urgent"
-	messagesSection = "Messages"
-	reviewsSection  = "Reviews"
-	issuesSection   = "Issues"
-	errorsSection   = "Errors"
-	otherSection    = "Other"
-	fyiSection      = "For information"
+	urgentSection    = "Urgent"
+	remindersSection = "Reminders"
+	messagesSection  = "Messages"
+	reviewsSection   = "Reviews"
+	issuesSection    = "Issues"
+	errorsSection    = "Errors"
+	otherSection     = "Other"
+	fyiSection       = "For information"
 )
 
-var sectionOrder = []string{urgentSection, messagesSection, reviewsSection, issuesSection, errorsSection, otherSection, fyiSection}
+var sectionOrder = []string{urgentSection, remindersSection, messagesSection, reviewsSection, issuesSection, errorsSection, otherSection, fyiSection}
 
 type section struct {
 	items []core.Item
@@ -172,23 +173,9 @@ func (m model) load() tea.Cmd {
 		if err != nil {
 			return loadedMsg{err: err}
 		}
-		polled, failing := pollState(dir)
+		polled, failing := polls.Last(dir)
 		return loadedMsg{failing: failing, items: items, polled: polled, unseen: unseen}
 	}
-}
-
-// zingd writes failing.txt after each poll, so its time is the time of the last poll.
-func pollState(dir string) (time.Time, []string) {
-	path := filepath.Join(dir, "failing.txt")
-	info, err := os.Stat(path)
-	if err != nil {
-		return time.Time{}, nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return info.ModTime(), nil
-	}
-	return info.ModTime(), strings.Fields(clean.Text(string(data)))
 }
 
 func tick() tea.Cmd {
@@ -399,6 +386,8 @@ func sectionOf(it core.Item) string {
 		return issuesSection
 	case core.KindMessage:
 		return messagesSection
+	case core.KindReminder:
+		return remindersSection
 	default:
 		return otherSection
 	}
@@ -420,6 +409,9 @@ func (m model) askAgent(it core.Item) tea.Cmd {
 			return actedMsg{err: fmt.Errorf("choose an agent first. Set ZINGATIA_AGENT in your settings to one of these: %s.", strings.Join(agent.Commands(), ", "))}
 		}
 	}
+	reminder := it.Source == core.SourceReminder
+	// The c key itself lets agents read a reminder, so only a choice in the settings can hide it.
+	it.Reminder.Shared = reminder
 	if !m.policy.Readable(it) {
 		return func() tea.Msg {
 			return actedMsg{err: fmt.Errorf("the text of %s is private, so an agent cannot read it. See docs/privacy.md.", clean.Line(it.Key))}
@@ -431,13 +423,30 @@ func (m model) askAgent(it core.Item) tea.Cmd {
 			return actedMsg{err: fmt.Errorf("zing cannot find the %s command. Install %s or add it to PATH.", ag.Command, ag.Name)}
 		}
 	}
+	folder := it.Reminder.Folder
+	if info, err := os.Stat(folder); folder != "" && (err != nil || !info.IsDir()) {
+		return func() tea.Msg {
+			return actedMsg{err: fmt.Errorf("zing cannot find the folder %s, so it starts no agent.", clean.Line(folder))}
+		}
+	}
 	cmd := exec.CommandContext(m.ctx, path, ag.Args(clean.Line(it.Key))...)
-	return m.execute(cmd, func(err error) tea.Msg {
+	cmd.Dir = folder
+	start := m.execute(cmd, func(err error) tea.Msg {
 		if err != nil {
 			return actedMsg{err: fmt.Errorf("%s stopped with an error: %w", ag.Name, err), reload: true}
 		}
 		return actedMsg{reload: true, status: ag.Name + " stopped. zing shows the items again."}
 	})
+	if !reminder {
+		return start
+	}
+	ctx, st := m.ctx, m.store
+	return func() tea.Msg {
+		if err := st.ShareReminder(ctx, it.Key); err != nil {
+			return actedMsg{err: err, reload: true}
+		}
+		return start()
+	}
 }
 
 func (m model) done(it core.Item) tea.Cmd {
@@ -501,10 +510,10 @@ func (m model) follow(cmd tea.Cmd) (model, tea.Cmd) {
 	m.cursor = min(max(m.cursor, 0), len(items)-1)
 	it := items[m.cursor]
 	m.selected = it.Key
-	if seen, ok := m.marked[it.Key]; ok && seen.Equal(it.Updated) {
+	if seen, ok := m.marked[it.Key]; ok && seen.Equal(it.Changed) {
 		return m, cmd
 	}
-	m.marked[it.Key] = it.Updated
+	m.marked[it.Key] = it.Changed
 	return m, tea.Batch(cmd, m.markSeen(it))
 }
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs zing and zingd for one user on Linux or macOS. It never uses sudo.
+# Installs zing, zingd and, on Linux, the desktop app zing-app for one user on Linux or macOS. It never uses sudo.
 #
 # ZINGATIA_BASE_URL  the address of the releases, for a mirror or a test
 # ZINGATIA_VERSION   the version to install, for example 0.1.0; empty means the newest
@@ -33,6 +33,7 @@ main() {
 	verify
 	tar -xzf "$tmp/$archive" -C "$tmp"
 	install_files "$tmp/${archive%.tar.gz}"
+	install_menu "$tmp/${archive%.tar.gz}"
 	next_steps
 }
 
@@ -56,7 +57,7 @@ fail() {
 
 # A link is the work of a person, for example the link to bin/zing in a checkout.
 check_links() {
-	for name in zing zingd; do
+	for name in zing zing-app zingd; do
 		[ ! -L "$bin/$name" ] || fail "$bin/$name is a link. Remove it, then try again."
 	done
 }
@@ -104,11 +105,31 @@ install_files() {
 	mkdir -p "$data/integrations"
 	cp -R "$1/integrations/." "$data/integrations/"
 	# mv replaces a program that runs. cp cannot write to it.
-	for name in zing zingd; do
+	for name in zing zing-app zingd; do
+		# An archive for macOS and an old version have no desktop app.
+		[ -e "$1/$name" ] || continue
 		cp "$1/$name" "$bin/.$name.new"
 		chmod 755 "$bin/.$name.new"
 		mv -f "$bin/.$name.new" "$bin/$name"
 	done
+}
+
+# The menu of the desktop finds the app through this file. The name must be the id of the app in cmd/zing-app.
+install_menu() {
+	[ -e "$1/zing-app" ] || return 0
+	share=${data%/zingatia}
+	id=io.github.sepcy.zingatia
+	mkdir -p "$share/applications" "$share/icons/hicolor/scalable/apps"
+	cp "$1/assets/icon.svg" "$share/icons/hicolor/scalable/apps/$id.svg"
+	cat > "$share/applications/$id.desktop" <<-EOF
+		[Desktop Entry]
+		Categories=Office;
+		Comment=See what needs you
+		Exec="$bin/zing-app"
+		Icon=$id
+		Name=Zingatia
+		Type=Application
+	EOF
 }
 
 next_steps() {

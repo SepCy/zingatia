@@ -100,11 +100,48 @@ zing service install
 The second command also restarts the programs, so they use the new version. `zing version` shows
 the version.
 
+## Try a beta
+
+A beta has a version such as `0.2.0-beta.1`. The install script never selects one by itself. Name the version:
+
+```sh
+ZINGATIA_VERSION=0.2.0-beta.1 sh install.sh
+zing service install
+```
+
+On Linux, version 0.2.0 and later also install [the desktop app](desktop.md).
+
+## Go back to an older version
+
+To go back to version 0.1.0, close the desktop app. Then run:
+
+```sh
+ZINGATIA_VERSION=0.1.0 sh install.sh
+zing service install
+```
+
+Your items stay. Version 0.1.0 has no desktop app, so also remove `zing-app`. The commands are in [Remove](#remove).
+
+Before a new version changes the tables of the database, it copies the database to `zingatia.db.old` in the data
+folder. The next change of the tables replaces this copy. It has your items, so keep it private.
+
+You need the copy only if the older version cannot read the database. You lose what changed after the update:
+
+```sh
+systemctl --user stop zingd zing-watch
+cd ~/.local/share/zingatia
+rm -f zingatia.db-wal zingatia.db-shm
+cp zingatia.db.old zingatia.db
+systemctl --user start zingd zing-watch
+```
+
 ## Remove
 
 ```sh
 zing service uninstall
-rm ~/.local/bin/zing ~/.local/bin/zingd
+rm ~/.local/bin/zing ~/.local/bin/zing-app ~/.local/bin/zingd
+rm ~/.local/share/applications/io.github.sepcy.zingatia.desktop
+rm ~/.local/share/icons/hicolor/scalable/apps/io.github.sepcy.zingatia.svg
 rm -r ~/.config/zingatia ~/.local/share/zingatia   # also removes your tokens and your items
 ```
 

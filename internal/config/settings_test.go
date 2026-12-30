@@ -1,10 +1,13 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestLoadSettings(t *testing.T) {
@@ -223,4 +226,57 @@ func TestFromEnvironment(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestRefreshSettings(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	for _, key := range []string{"ZT_GONE", "ZT_NEW"} {
+		t.Setenv(key, "")
+		os.Unsetenv(key)
+	}
+	t.Setenv("ZT_SHELL", "shell")
+	path := filepath.Join(dir, "zingatia", "env")
+	write := func(text string, at time.Time) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, []byte(text), 0o600), os.Chtimes(path, at, at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := time.Now().Add(-time.Hour)
+	write("ZT_GONE=a\nZT_SHELL=file\n", first)
+	if err := LoadSettings(); err != nil {
+		t.Fatal(err)
+	}
+	// A login that runs has values that the file does not have yet.
+	if err := errors.Join(Setenv("ZT_NEW", "draft"), RefreshSettings()); err != nil || os.Getenv("ZT_NEW") != "draft" {
+		t.Errorf("without a change of the file: %q, %v", os.Getenv("ZT_NEW"), err)
+	}
+	write("ZT_NEW=b\nZT_SHELL=file\n", first.Add(time.Minute))
+	if err := RefreshSettings(); err != nil {
+		t.Fatal(err)
+	}
+	_, gone := os.LookupEnv("ZT_GONE")
+	if gone || os.Getenv("ZT_NEW") != "b" || os.Getenv("ZT_SHELL") != "shell" {
+		t.Errorf("gone %v, new %q, shell %q", gone, os.Getenv("ZT_NEW"), os.Getenv("ZT_SHELL"))
+	}
+}
+
+// go test -race finds a missing lock.
+func TestSettingsFromTwoGoroutines(t *testing.T) {
+	t.Setenv("ZT_BOTH", "")
+	var both sync.WaitGroup
+	both.Go(func() {
+		for range 1000 {
+			if err := Setenv("ZT_BOTH", "a"); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+	both.Go(func() {
+		for range 1000 {
+			FromEnvironment("ZT_BOTH")
+		}
+	})
+	both.Wait()
 }

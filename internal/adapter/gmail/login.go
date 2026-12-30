@@ -33,11 +33,18 @@ type answer struct {
 }
 
 func Login(ctx context.Context, cfg Config, out io.Writer) error {
+	return LoginWith(ctx, cfg, func(address string) {
+		fmt.Fprintf(out, "Open this address in a browser and log in to Google:\n\n%s\n\nZingatia waits until you log in.\n", address)
+	}, out)
+}
+
+// LoginWith gives the address of the login page to show, so a window can open it.
+func LoginWith(ctx context.Context, cfg Config, show func(address string), out io.Writer) error {
 	ln, err := net.Listen("tcp", loginAddress(os.Getenv("ZINGATIA_LOGIN_HOST")))
 	if err != nil {
 		return fmt.Errorf("gmail: %w", err)
 	}
-	return login(ctx, cfg, ln, out)
+	return login(ctx, cfg, ln, show, out)
 }
 
 func loginAddress(host string) string {
@@ -47,7 +54,7 @@ func loginAddress(host string) string {
 	return net.JoinHostPort(host, strconv.Itoa(LoginPort))
 }
 
-func login(ctx context.Context, cfg Config, ln net.Listener, out io.Writer) error {
+func login(ctx context.Context, cfg Config, ln net.Listener, show func(address string), out io.Writer) error {
 	ctx, cancel := context.WithTimeout(ctx, loginTimeout)
 	defer cancel()
 	port := ln.Addr().(*net.TCPAddr).Port
@@ -60,11 +67,7 @@ func login(ctx context.Context, cfg Config, ln net.Listener, out io.Writer) erro
 	go srv.Serve(ln)
 	defer stop(srv)
 
-	fmt.Fprintln(out, "Open this address in a browser and log in to Google:")
-	fmt.Fprintln(out)
-	fmt.Fprintln(out, oc.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.ApprovalForce, oauth2.S256ChallengeOption(verifier)))
-	fmt.Fprintln(out)
-	fmt.Fprintln(out, "Zingatia waits until you log in.")
+	show(oc.AuthCodeURL(state, oauth2.AccessTypeOffline, oauth2.ApprovalForce, oauth2.S256ChallengeOption(verifier)))
 
 	var a answer
 	select {
@@ -96,10 +99,10 @@ func callback(state string, answers chan<- answer) http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		if a.err != nil {
-			fmt.Fprintln(w, "Zingatia did not get the login. Look at the terminal.")
+			fmt.Fprintln(w, "Zingatia did not get the login. Go back to Zingatia.")
 			return
 		}
-		fmt.Fprintln(w, "Zingatia has the login. Close this page and go back to the terminal.")
+		fmt.Fprintln(w, "Zingatia has the login. Close this page and go back to Zingatia.")
 	})
 	return mux
 }

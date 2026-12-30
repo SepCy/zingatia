@@ -46,17 +46,6 @@ var errBusy = errors.New("another process holds announced.lock")
 // writes with the same replacements.
 var tsvField = strings.NewReplacer("\t", " ", "\r\n", " ", "\n", " ", "\r", " ")
 
-var sourceNames = map[string]string{
-	"github":   "GitHub",
-	"gitlab":   "GitLab",
-	"gmail":    "Gmail",
-	"jmap":     "Mail",
-	"outlook":  "Outlook",
-	"sentry":   "Sentry",
-	"slack":    "Slack",
-	"telegram": "Telegram",
-}
-
 type watcher struct {
 	breaks breaks.Settings
 	dir    string
@@ -174,6 +163,10 @@ func (w *watcher) check(ctx context.Context) error {
 	if err := w.refresh(ctx); err != nil {
 		return err
 	}
+	// zingd does this too. If zing watch looks first, the end of the snooze changes the item later, and the user hears it twice.
+	if err := w.st.EndSnoozes(ctx); err != nil {
+		return err
+	}
 	items, err := w.st.Unseen(ctx)
 	if err != nil {
 		return err
@@ -207,7 +200,15 @@ func (w *watcher) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, n := range plan(items, told, w.due) {
+	focus, err := w.st.Focus(ctx)
+	if err != nil {
+		return err
+	}
+	focused, due := w.now().Before(focus), w.due
+	if focused {
+		due = ""
+	}
+	for _, n := range plan(items, told, due) {
 		id, err := w.send(ctx, n.note)
 		if err != nil {
 			return err
@@ -218,6 +219,10 @@ func (w *watcher) check(ctx context.Context) error {
 		if n.note.Open {
 			w.sent[id] = n.items[0]
 		}
+	}
+	// In a focus, the break and the digest wait for its end.
+	if focused {
+		return nil
 	}
 	w.due = ""
 	return w.tellDigest(ctx)
@@ -319,23 +324,37 @@ func readAnnounced(path string) (map[string]bool, error) {
 	return told, nil
 }
 
-// Urgent items go out at once. Items for the user wait for a break, and due is that break.
+// Urgent items go out at once, and so does a reminder whose minute the user chose. The other items for the user wait for a
+// break, and due is that break.
 func plan(items []core.Item, told map[string]bool, due breaks.Kind) []notice {
-	var urgent, mine []core.Item
+	var mine, timed, urgent []core.Item
 	for _, it := range items {
 		if told[pair(it)] {
 			continue
 		}
-		switch it.Priority {
-		case core.ForYou:
+		switch {
+		case it.Reminder.Hour:
+			timed = append(timed, it)
+		case it.Priority == core.ForYou:
 			mine = append(mine, it)
-		case core.Urgent:
+		case it.Priority == core.Urgent:
 			urgent = append(urgent, it)
 		}
 	}
-	notices := group(urgent, maxUrgent, "")
+	notices := append(group(urgent, maxUrgent, ""), atTheirHour(timed)...)
 	if due != "" {
 		notices = append(notices, group(mine, 1, due.Reason())...)
+	}
+	return notices
+}
+
+func atTheirHour(items []core.Item) []notice {
+	if len(items) > maxUrgent {
+		return []notice{summary(items, "Reminders")}
+	}
+	var notices []notice
+	for _, it := range items {
+		notices = append(notices, group([]core.Item{it}, 1, "At "+it.Reminder.Due.Local().Format("15:04"))...)
 	}
 	return notices
 }
@@ -377,10 +396,7 @@ func summary(items []core.Item, reason string) notice {
 }
 
 func place(it core.Item) string {
-	name, ok := sourceNames[it.Source]
-	if !ok {
-		name = it.Source
-	}
+	name := core.SourceName(it.Source)
 	if it.Container == "" {
 		return name
 	}

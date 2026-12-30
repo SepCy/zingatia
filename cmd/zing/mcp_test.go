@@ -21,8 +21,8 @@ func TestMCPTools(t *testing.T) {
 		actions bool
 		want    []string
 	}{
-		{"actions off", false, []string{"get_item", "list_items"}},
-		{"actions on", true, []string{"done", "get_item", "list_items", "snooze"}},
+		{"actions off", false, []string{"get_item", "get_plan", "list_items"}},
+		{"actions on", true, []string{"add_goal", "add_note", "add_project", "add_reminder", "add_task", "change_goal", "change_task", "done", "finish_task", "get_item", "get_plan", "list_items", "list_projects", "plan_item", "set_focus", "set_project", "skip_item", "snooze", "undo_plan", "unplan_task"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -34,7 +34,7 @@ func TestMCPTools(t *testing.T) {
 			var got []string
 			for _, tool := range res.Tools {
 				got = append(got, tool.Name)
-				if readOnly := tool.Name == "get_item" || tool.Name == "list_items"; tool.Annotations.ReadOnlyHint != readOnly {
+				if readOnly := slices.Contains([]string{"get_item", "get_plan", "list_items", "list_projects"}, tool.Name); tool.Annotations.ReadOnlyHint != readOnly {
 					t.Errorf("%s: read-only hint = %t", tool.Name, tool.Annotations.ReadOnlyHint)
 				}
 			}
@@ -116,6 +116,22 @@ func TestMCPActions(t *testing.T) {
 	}
 	if items, err := st.List(ctx); err != nil || len(items) != 0 {
 		t.Errorf("items = %v, %v, want none", items, err)
+	}
+}
+
+func TestMCPNote(t *testing.T) {
+	session, st := connectMCP(t, true)
+	if text := mcpError(t, session, "add_note", map[string]any{"key": "42", "text": "Hello"}); !strings.Contains(text, "full key") {
+		t.Errorf("a part of a key gave %q, want an error", text)
+	}
+	if text := mcpError(t, session, "add_note", map[string]any{"key": "telegram:42", "text": " \n"}); !strings.Contains(text, "empty") {
+		t.Errorf("an empty note gave %q, want an error", text)
+	}
+	var got struct{ Message string }
+	callMCP(t, session, "add_note", map[string]any{"key": "telegram:42", "text": "The bank\u202e answers in 40 s."}, &got)
+	notes, err := st.Notes(context.Background())
+	if n := notes["telegram:42"]; err != nil || len(n) != 1 || n[0].Text != "The bank answers in 40 s." || n[0].Agent != "test" {
+		t.Errorf("notes = %+v, %v", notes, err)
 	}
 }
 

@@ -16,7 +16,7 @@ import (
 func TestNoCommandGivesPrivateTextToAPipe(t *testing.T) {
 	st := privateStore(t)
 	st.Close()
-	for _, args := range [][]string{nil, {"--json"}, {"--json", "--all"}, {"count"}, {"digest"}, {"explain", "telegram:42"}, {"explain", "gitlab:acme/app#1"}, {"snooze", "telegram:42", "1h"}, {"undo"}, {"done", "telegram:42"}} {
+	for _, args := range [][]string{nil, {"--json"}, {"--json", "--all"}, {"count"}, {"digest"}, {"plan"}, {"explain", "telegram:42"}, {"explain", "gitlab:acme/app#1"}, {"snooze", "telegram:42", "1h"}, {"undo"}, {"done", "telegram:42"}} {
 		var out strings.Builder
 		if err := run(context.Background(), args, &out); err != nil {
 			t.Fatalf("zing %q: %v", args, err)
@@ -41,6 +41,8 @@ func TestMCPKeepsPrivateText(t *testing.T) {
 		args map[string]any
 	}{
 		{"list_items", map[string]any{"all": true}},
+		{"get_plan", map[string]any{}},
+		{"add_note", map[string]any{"key": "gitlab:acme/hidden#2", "text": "Hello"}},
 		{"get_item", map[string]any{"key": "telegram:42"}},
 		{"get_item", map[string]any{"key": "gitlab:acme/app#1"}},
 		{"get_item", map[string]any{"key": "gitlab:acme/hidden#2"}},

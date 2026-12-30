@@ -868,7 +868,142 @@ people use for `~/.bashrc`.
 `takeBreaks` in `cmd/zing/watch.go` renames the file `break` before it reads it. A rename is one step for the system. A shell that
 writes at that moment writes in the old file or starts a new one, so `zing watch` cannot delete a word that it did not read.
 
-## 90. A function that returns a function, and a style that is a value
+## 90. Put files into the program: embed
+
+`//go:embed page` above `var files embed.FS` in `internal/app/page.go` copies the folder `page` into the program when Go builds it. So
+`zing-app` is one file, and the pages are always the pages of that version. `embed.FS` is a small file system that you can only
+read. `fs.Sub(files, "page")` gives the folder inside it, so the window asks for `index.html` and not for `page/index.html`.
+
+For one file, the type can be `[]byte`, as for `Tray` in `assets/assets.go`.
+
+## 91. Build tags: a file that is not always there
+
+`//go:build purego` at the top of `cmd/zing-app/main.go` is a build tag. Go reads the file only with `go build -tags purego`.
+Without the tag, `go test ./...` does not see the app, so the tests of `zing` do not need Wails.
+
+A name such as `titlebar_linux.go` works like a tag too: Go reads it only for Linux. `titlebar_other.go` has the same function
+for the other systems. Exactly one of the two files is in each program, so `main.go` can always call `hideTitleBar`.
+
+## 92. One connection from the pool, and a lock around it
+
+`sql.DB` is not one connection. It is a pool, and each query can use a different one. `PRAGMA data_version` counts the writes
+of the *other* connections, so the number has a meaning only when the same connection asks each time. `Store.Version` takes
+one with `s.db.Conn(ctx)` and keeps it.
+
+Two goroutines could call `Version` at the same time. `sync.Mutex` lets one in: `Lock()` waits for its turn, and
+`defer s.versionMu.Unlock()` gives the turn back when the function ends, also after an error.
+
+## 93. Do a thing one time: sync.Once
+
+`once.Do(f)` in `addTray` runs `f` at the first call and never again, also when two calls come at the same time. The app
+uses it to remove the title bar of the small window at the first click on the icon.
+
+## 94. A function that gets the change to make
+
+`Store.EditChoices(ctx, base, edit func(*choices.Choices) error)` reads the choices, gives a pointer to `edit`, and saves
+the result. The caller writes only its own change: `func(c *choices.Choices) error { c.Age = age; return nil }`. The store
+keeps the transaction, so no caller can forget to save, and an error from `edit` saves nothing.
+
+## 95. A pointer to an element of a slice
+
+`c.People[i]` in `return &c.People[i]` is the element itself, so a change through the pointer changes the slice. In
+`for _, h := range c.People`, `h` is a copy, and `&h` would change only the copy. The pointer has a limit: `append` can move
+the slice to a new place in memory, and then the old pointer shows the old copy. So `Choices.Join` asks for the person again
+after it removed another one.
+
+## 96. A map is shared, a struct is copied
+
+`one := out` copies a `rules.Rule`, but both copies have the same `When` map. A change in one is then a change in both. In
+`compile`, `maps.Clone(when)` gives each rule its own map.
+
+## 97. A struct with functions as fields
+
+`app.Options` has the fields `Breaks` and `SaveBreaks`, which are functions. `cmd/zing-app` puts `config.Breaks` there, which
+reads the settings file. The test puts a function there that reads a variable. So the test never touches the real settings,
+and no interface is necessary.
+
+## 98. A clock time is not a duration
+
+`t.Add(24 * time.Hour)` goes 24 hours forward. On the day of a clock change, that is 8:00 or 10:00 and not 9:00.
+`t.AddDate(0, 0, 1)` goes to the same clock time on the next day. The planner uses `AddDate` for days, and `time.Date(…, minute, …)`
+for a time in the day. `time.Date` accepts 570 minutes and makes 9:30 from them. `TestFreeAfterAClockChange` checks this.
+
+Do not compare two times with `==`, because `==` also compares the time zone. `a.Equal(b)` asks if they are the same moment.
+
+## 99. An array is a value
+
+`[3]bool` is an array: its length is a part of its type. Go compares two arrays with `==`, so a test can write
+`done() != [3]bool{true, true, false}`. A slice such as `[]bool` cannot do this and needs `slices.Equal`.
+
+## 100. A channel without a buffer hands over one value
+
+`answers: make(chan string)` in `internal/connect/session.go` has no buffer. A send waits until another goroutine receives, so the value
+goes from hand to hand and never waits in between. The login of Telegram runs in one goroutine and waits in `ask`:
+
+```go
+select {
+case text := <-s.answers:
+	return text, nil
+case <-ctx.Done():
+	return "", ctx.Err()
+}
+```
+
+The window calls `Answer` in another goroutine, and `s.answers <- text` gives the text to the login. Both sides also wait for
+`ctx.Done()`. Without it, a login that stopped would leave the other goroutine waiting forever.
+
+## 101. Keep the cancel function, so that another goroutine can stop the work
+
+`context.WithCancel` gives a context and a function that ends it. Usually the same function calls it with `defer`. In
+`Session.begin`, the session also keeps it in the field `stop`, because the Stop button arrives in another goroutine. A cancel
+function is safe to call from any goroutine and more than one time. The field itself is not safe, so `mu` guards it. `stop`
+also says if work runs: it is `nil` when nothing runs, and a second `Connect` then gives an error.
+
+## 102. A type that is a function
+
+`type zone func(wall time.Time) time.Time` in `internal/ics/zone.go` gives a name to a kind of function. A zone of the computer and a zone that
+a calendar file describes work in different ways, but both become a `zone`, and the caller writes `z(wall)` for each of them.
+`inLocation(l)` makes such a function and keeps `l` in it (see section 24). With only one method, an interface would need two
+types for the same result. The zero value of a function type is `nil`, and a call of it stops the program. So `readEvent` checks `e.zone == nil`.
+
+## 103. A struct as the key of a map
+
+`wanted := map[Task]bool{}` in `plan.Import` uses a whole task as the key. This works because each field of `Task` can be compared with
+`==`. A struct with a slice, a map or a function in it does not compile as a key. Two tasks are the same key only when all fields are
+the same, so the code sets `t.ID = 0` before it looks: the file does not know our numbers.
+
+A `time.Time` in a key also compares its time zone (see section 98). Here both times are in `time.Local`. In `internal/app/reports.go`, the
+key is `once{day, key}` with two texts, which is safer.
+
+## 104. A fuzz test
+
+`FuzzRead` in `internal/ics/ics_test.go` gives random text to `ics.Read`. `f.Add` gives a first example, and Go changes it to reach new parts of
+the code. The test does not know the correct answer, so it checks what must always be true: no panic, and no meeting before the first day.
+
+`go test` runs only the examples. `go test -fuzz FuzzRead -fuzztime 20s ./ics` searches for new ones. When it finds a problem, it saves the
+text in `testdata/fuzz`, and each later `go test` tries that text again. Use it for code that reads text of other people.
+
+## 105. A function in place of a value
+
+`Options.Rules` in `internal/app/app.go` was a `rules.Set`, and now it is a `func() (rules.Set, error)`. A value is a copy from the start of
+the program, so an app that runs for weeks applied old rules. A function reads the file at each call. `config.Rules` without `()` is
+the function itself, not its result, so `cmd/zing-app/main.go` gives it to the app directly. A test gives a small function of its own.
+
+## 106. One mutex for all the functions that use a map
+
+`internal/config/settings.go` has one `mu` for the map `loaded`. `FromEnvironment` takes the lock and calls `outside`, which takes no lock.
+`load` has the lock already and also calls `outside`. If it called `FromEnvironment`, it would wait for itself forever:
+a `sync.Mutex` does not know who holds it. So one function locks, and an inner function without a lock does the work.
+
+## 107. A regular expression with raw text
+
+`automaticName` in `internal/core/sender.go` finds addresses such as `no-reply@`. The pattern is in backquotes, so Go reads each `\` as it is. In
+double quotes, each `\` needs a second one. `regexp.MustCompile` runs one time, when the program starts, and stops the program when the
+pattern is wrong, so a test finds the mistake immediately. `^` and `$` are the start and the end of the text, and `(a|b)` means a or b.
+Without `^`, `system` would also fit `ana.system@`. The regular expressions of Go never get slow on a strange text, which some other
+languages cannot promise. That matters here, because other people write the address.
+
+## 108. A function that returns a function, and a style that is a value
 
 `lipgloss.LightDark(dark)` in `internal/tui/view.go` returns a function. We keep it in `pick`, and `pick(light, dark)` then gives the color
 for the background of the terminal. The returned function remembers `dark`, so we write the question only one time.
@@ -879,7 +1014,19 @@ A `lipgloss.Style` is a struct, not a pointer. `bold.Foreground(c)` gives a new 
 The terminal tells its background later, as a message. `Init` asks with `tea.RequestBackgroundColor`. This is a function without
 `()`: we give the function itself to `tea.Batch`, and Bubble Tea calls it.
 
-## 91. One error value that many packages share
+## 109. A zero value that means the usual choice, and `omitzero`
+
+`plan.Hours` has the working hours of the user. `OrDefault` gives Monday to Friday, 9:00 to 17:00, when `Days` is empty. A `Plan{}` without
+hours thus works, and a computer that never saved hours behaves as before. The method has the receiver `h Hours`, not `h *Hours`: it gets a
+copy, so it can only return new hours and never change the ones of the caller. But a slice in the copy still points to the same days.
+
+`json:"hours,omitzero"` leaves the field out when it has its zero value. `omitempty` does not do this for a struct: it leaves out only
+`false`, `0`, `""`, `nil` and an empty slice or map.
+
+`time.Weekday` is a type with the base type `int`, and Sunday is 0. JSON writes it as a number. JavaScript counts its days the same way, so
+the page needs no translation.
+
+## 110. One error value that many packages share
 
 `adapter.ErrWait` is a variable that holds an error. Each source puts it in its own text with `%w`:
 `fmt.Errorf("telegram: %w. The next try is in %s.", adapter.ErrWait, wait)`. The text is different each time, but
@@ -887,3 +1034,178 @@ The terminal tells its background later, as a message. `Init` asks with `tea.Req
 
 `errors.Is` looks for one value. `errors.As` looks for a type and gives you its fields, such as the code 429 in a `StatusError`.
 `Waits` in `internal/adapter/adapter.go` uses both. For a nil error, both give false, so `Waits` needs no extra check.
+
+## 111. A field that JSON does not show
+
+`Later` in `internal/app/view.go` has the field `until` with a small first letter. Only the package `app` can use it, and `json.Marshal` leaves it
+out. So Go keeps the exact time for itself, and the page gets only `at`, `id`, `name` and `text`. The page sends back the `id`, and
+`laterAt` calculates the time again, because "In 2 hours" must count from the click and not from the last time that the page loaded.
+
+## 112. A clock time that does not exist
+
+In spring, the clock jumps from 02:00 to 03:00, so 02:30 does not exist on that day. `time.ParseInLocation` gives no error for it: it gives
+a different time. `parseWhen` in `cmd/zing/remind.go` writes the result back with the same layout. When `at.Format(minuteLayout) != text`,
+Go moved the time, and `zing` tells the user.
+
+`time.Date(year, month, day, 0, start, 0, 0, zone)` takes the minutes of the day, also more than 59 (see section 58). It gives 09:00 on the
+clock, also on that day. `midnight.Add(9 * time.Hour)` would give 10:00, because one hour of the night is not there (see section 98).
+
+## 113. A constant made from constants, and named results
+
+`const listSQL = itemsSQL + ...` in `internal/core/store/store.go` joins texts when Go builds the program. All queries of items share `itemsSQL`, so a
+new column needs a change in one place, and `scanItem` reads all of them. A constant can use only constants, not the result of a function.
+
+`parseWhen` returns `(at time.Time, hour bool, err error)`. The names tell the reader what each result is. They are also variables that start
+with their zero value. In `if day, err := ...; err == nil {`, the `:=` makes a new `err` for this `if` only. The outer `err` does not change.
+This is useful here, but it is a usual cause of a lost error.
+
+## 114. One command after another in Bubble Tea, and the folder of a program
+
+`exec.Cmd` has the field `Dir`. An empty `Dir` starts the program in the current folder, so `askAgent` in `internal/tui/tui.go` can always set it.
+
+A `tea.Cmd` is a function that gives a message. The view calls it later, outside of `Update`. `askAgent` must first save that agents can read
+the reminder, and only then start the agent. `tea.Batch` gives no order. So `askAgent` returns one new function: it writes to the store, and
+then it returns `start()`, which is the message of the second command. With an error, it returns the error and never calls `start`.
+
+## 115. Two structs with the same name, and a field that is private until code sets it
+
+`core.Reminder` has what the item knows: the folder, the time and if agents can read it. `store.Reminder` has what a caller gives to save one.
+The name of the package is a part of the type, so Go never mixes them. A caller of the store cannot set `Shared`, because `store.Reminder` has no
+such field. The compiler thus protects a rule: only `ShareReminder` opens a reminder.
+
+The zero value of `Shared` is `false`. A program that forgets the field shows too little and not too much (see section 74).
+
+## 116. Closures that share the state of a test
+
+`TestAgentsReadAReminderOnlyAfterC` makes the functions `read`, `private` and `afterC` inside the test. They use `st`, `sessions` and `t` without
+parameters, because a closure sees the variables around it (see section 24). The test then reads as a list of steps. `t.Helper()` in each one makes Go
+report the line of the step and not the line in the helper.
+
+## 117. A map that can say "none", and a nil map
+
+`Choices.Items` in `internal/choices/choices.go` has the project of single items. There the number 0 is an answer: "this item is in no project". A
+missing key also gives 0. So `ProjectOf` uses `if id, ok := c.Items[it.Key]; ok {`. Only `ok` tells the two cases apart (see section 12).
+
+The zero value of a map is `nil`. You can read a nil map, use `delete` on it and give it to `maps.DeleteFunc`. A write to it stops the
+program with a panic. So `Move` makes the map with `map[string]int64{}` immediately before the first write.
+
+`Move` and `DropProject` have the receiver `c *Choices`. With `c Choices`, the new map would go in a copy, and the caller would not see it.
+
+## 118. A type that hides methods, and data in place of text
+
+The desktop window gives each exported method of `App` to the page. So `AgentPlan` in `internal/app/agentplan.go` is a second type with an `*App` in the
+field `app`. It can use the unexported helpers of `App`, because both are in one package. But the page cannot call its methods, and an agent cannot
+call the methods of `App`.
+
+`ChangeTask` returns a `PlanChange`, a struct with the task and the goal time that moved. It has no text, because a title can be private.
+`Text(title Title)` makes the sentence later. `Title` is a function type (see section 102): the caller chooses which names the reader can see.
+
+## 119. A pointer for "not given", and compare a struct with its zero value
+
+`TaskChange.Goal` is `*int64`. `nil` means that the agent said nothing about the goal, and a pointer to 0 means "no goal". With an `int64`, both
+would be 0. The JSON package does the same: a missing field stays `nil`.
+
+`to == (TaskChange{})` asks if nothing changes. Go compares all fields. The parentheses are necessary in an `if`, because Go would read the `{` as
+the start of the block. For a pointer, `==` compares the addresses and not the numbers, which is enough here: only `nil` counts.
+
+## 120. One transaction for many steps
+
+`EditPlanAs` in `internal/core/store/plan.go` reads the plan, changes it, finishes the item and saves the undo. All steps get the same `*sql.Tx`, so other
+programs see all of them or none. `markDone(ctx, tx, key)` was a part of `Store.Done`. Now it gets the transaction as a parameter: `Done` starts one for it, and
+`EditPlanAs` gives its own. A function that starts its own transaction cannot do this, because SQLite lets only one writer in at a time.
+
+`UndoAgentPlan` also asks and writes in one transaction. If it asked first and wrote later, the user could change the plan between the two steps.
+
+## 121. Compare values that have a time in them
+
+`==` on two structs with a `time.Time` also compares the pointer to the time zone. The same time from JSON and from the database can thus be different.
+`hasRows` in `internal/core/store/plan.go` writes both rows as JSON and compares the texts. `t.Equal(u)` compares only the moment, but it works for one time and not for
+a full struct.
+
+A text type gives names to a fixed set of values: `type action string` with the constants `added`, `moved` and others. The compiler accepts no variable of the type
+`string` there. The field `did` in `PlanChange` is not exported, so only the package `app` can set it.
+
+## 122. Run one function on two values
+
+`EditChoicesForAgent` in `internal/core/store/store.go` gets the change as a function, `edit func(*choices.Choices) error`. It runs the function two times: on the
+choices before the last change of the user, and on the choices of now. So "Undo" in the app goes back to choices that also have the change of the agent.
+
+The function in `MoveItem` writes its answer to `text`, a variable outside of it (see section 24). The second run writes over the answer of the first.
+So the store runs the function on the choices of now last. The order is a part of the contract of such a function.
+
+`if data, err := editKeepingRules(before, edit); err == nil { old = data }` makes a new `err` that lives only in the `if`. An error there is not a problem of the
+caller: the old choices then stay as they were.
+
+## 123. A copy of a struct still shares its slices
+
+`editKeepingRules(c choices.Choices, ...)` gets a copy of the struct. But a slice in the copy points to the same array, and a map is the same map. A change of
+`c.Projects[i].Places` in the copy is thus also visible in the original. This is safe here, because the caller reads `before` and `c` from the
+database as two values and uses neither of them again.
+
+To see if the rules changed, the function compares the result of `c.Rules(...)` before and after with `reflect.DeepEqual`. `Rules` makes new texts and new maps,
+so a later change of the projects cannot change the saved result. `==` does not work here, because Go cannot compare slices.
+
+## 124. A `switch` with conditions, and a comparison of two comparisons
+
+`switch { case m.private: ... case ruled && old == to.ID: ... }` in `internal/app/agentchoices.go` has no value after `switch`. Go takes the first case that is true, so
+the order has a meaning: the case for a private item comes first, and no later case can tell something about it. A comma means "or":
+`case all && placeOld == to.ID && !own, !all && old == to.ID:`.
+
+`(in.Key == "") == (in.Number == 0)` in `cmd/zing/mcp_projects.go` compares two `bool` values. It is true when both are missing and when both are there. So one
+condition finds both errors.
+
+## 125. A duration, a clock time and the next day
+
+`focusEnd` in `internal/app/agentchoices.go` reads two forms. `time.ParseDuration("90m")` gives a `time.Duration`, which is a number of nanoseconds.
+`time.Parse("15:04", "16:00")` gives a time in the year 0, so the function uses only its `Hour()` and `Minute()`. It tries the first form and goes on when
+there is an error.
+
+At 23:30, "00:30" is tomorrow. `now.Day()+1` works also on the last day of a month, because `time.Date` changes 32 January into 1 February.
+
+`end.Sub(now) > maxFocus` compares two durations. `const maxFocus = 4 * time.Hour` has the type `time.Duration`, because `time.Hour` has it and the 4 has no
+type of its own. `end.Sub(now)` counts the real time, also in the night when the clock changes.
+
+## 126. The same function in two files, one for each system
+
+`cmd/zing-app/libraries_linux.go` and `cmd/zing-app/libraries_other.go` both have a function `checkLibraries`. The first line of each file, such as
+`//go:build purego && linux`, tells Go when to use the file. So each program gets only one of the two functions, and `main.go` calls it with no `if`.
+The end `_linux.go` of a file name does the same: Go leaves the file out for other systems.
+
+`tell(err)` stands before `os.Exit(1)`, because `os.Exit` stops the program at once. It runs no `defer` and nothing after it.
+
+`type planName func(key string, imported bool, title string) (string, bool)` in `cmd/zing/plan.go` gives a name to a kind of function. `zing plan` needs one
+function for a terminal and a different one for an agent. The named type tells the compiler, and the reader, that both have the same form.
+
+## 127. A copy of the database, and a file that appears complete
+
+`copyOld` in `internal/core/store/copy.go` writes the copy to a file with a temporary name. Then `os.Rename` gives it the real name in one step. So nobody ever sees
+half a copy. `os.CreateTemp` makes a new name each time, and only the user can read the file (mode `0600`).
+
+`defer os.Remove(tmp.Name())` removes the temporary file on each way out of the function. After the rename, this name does not exist, so the call does
+nothing. Go evaluates `tmp.Name()` at the line with `defer`, and calls `os.Remove` at the end.
+
+`VACUUM INTO ?` is SQLite: it writes a complete copy also while a different program uses the database. `PRAGMA user_version` is a number in the
+file that SQLite keeps for the program. `setVersion` writes it in the same transaction as the new tables, so the number and the tables always agree.
+
+`wg.Go(func() { ... })` in `internal/core/store/copy_test.go` starts a goroutine, and `wg.Wait()` waits for all of them. The test opens one database six times
+at once, as `zingd`, `zing watch` and the app can do after an update.
+
+## 128. The folder `internal`
+
+All packages except `cmd` and `assets` are in `internal/`. This name has a special meaning in Go: only code below the folder that holds `internal` can
+import what is inside. Here that folder is the root of the module, so all of Zingatia can use `github.com/sepcy/zingatia/internal/core`. In a different
+module, `go build` stops with "use of internal package ... not allowed".
+
+So we can change these packages at any time, because no other project can depend on them. The package keeps its name: the code still says `core.Item`. Only the
+import path is longer, because the path is the folder and the name comes from the `package` line.
+
+`filepath.WalkDir("../..", ...)` in `internal/ste/ste_test.go` starts two folders up. `go test` runs each test in the folder of its package, so a relative path
+in a test changes when the package moves.
+
+## 129. A test that reads the name of a type
+
+`TestPageCallsRealMethods` in `internal/app/page_test.go` uses the package `reflect`, which looks at types while the program runs. `reflect.TypeFor[*App]()`
+gives the type `*App`. `Elem()` goes from the pointer to `App`, and `PkgPath()` gives the path of its package. The page calls the Go methods by this path, as
+a text. The compiler does not read texts in JavaScript, so a new folder name broke the page and every other test passed.
+
+`MethodByName` finds only methods that start with a capital letter, on the type that you ask. The methods of `App` have a pointer receiver, so the test asks `*App`.

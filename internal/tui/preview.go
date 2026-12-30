@@ -21,9 +21,10 @@ var (
 )
 
 var bodyHeadings = map[core.Kind]string{
-	core.KindError:   "Error",
-	core.KindIssue:   "Description",
-	core.KindMessage: "Message",
+	core.KindError:    "Error",
+	core.KindIssue:    "Description",
+	core.KindMessage:  "Message",
+	core.KindReminder: "Context",
 }
 
 // previewLines shows the selected item: what it is, what to do next, then its details in the form of its source.
@@ -69,6 +70,10 @@ func (m model) why(it core.Item) string {
 func nextAction(it core.Item, agentName string) string {
 	action, ask := "open the item", false
 	switch {
+	case it.Kind == core.KindReminder && it.URL == "":
+		return bold.Render("c") + " ask " + agentName
+	case it.Kind == core.KindReminder:
+		action, ask = "open the link", true
 	case it.Source == "slack":
 		action = "reply in Slack"
 	case it.Source == "telegram":
@@ -78,9 +83,9 @@ func nextAction(it core.Item, agentName string) string {
 	case it.Kind == core.KindError:
 		action, ask = "look at the error", true
 	case it.Signals.ReviewRequested:
-		action = "review the " + changeName(it)
-	case it.Kind == core.KindIssue && isChange(it):
-		action, ask = "read the "+changeName(it), true
+		action = "review the " + it.ChangeName()
+	case it.Kind == core.KindIssue && it.IsChange():
+		action, ask = "read the "+it.ChangeName(), true
 	case it.Kind == core.KindIssue:
 		action, ask = "read the issue", true
 	}
@@ -89,18 +94,6 @@ func nextAction(it core.Item, agentName string) string {
 		text += dim.Render(" · ") + bold.Render("c") + " ask " + agentName
 	}
 	return text
-}
-
-func changeName(it core.Item) string {
-	if it.Source == "github" {
-		return "pull request"
-	}
-	return "merge request"
-}
-
-// GitHub uses one form of key for an issue and a pull request, so only the link tells them apart.
-func isChange(it core.Item) bool {
-	return strings.Contains(it.Key, "!") || it.Source == "github" && strings.Contains(it.URL, "/pull/")
 }
 
 // chat shows a Slack or Telegram preview as a conversation: one block for each message, the mention first in color, and

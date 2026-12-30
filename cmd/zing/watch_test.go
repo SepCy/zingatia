@@ -26,9 +26,18 @@ func item(key string, p core.Priority) core.Item {
 	}
 }
 
+func reminder(key string, hour bool) core.Item {
+	return core.Item{
+		Changed: changedAt, Key: key, Kind: core.KindReminder, Priority: core.ForYou, Reminder: core.Reminder{Due: changedAt, Hour: hour},
+		Source: core.SourceReminder, Title: "Check the tax ID", Updated: changedAt,
+	}
+}
+
 func TestPlan(t *testing.T) {
 	u1, u2, u3, u4 := item("u1", core.Urgent), item("u2", core.Urgent), item("u3", core.Urgent), item("u4", core.Urgent)
 	m1, m2 := item("m1", core.ForYou), item("m2", core.ForYou)
+	day, r1 := reminder("day", false), reminder("r1", true)
+	at := "At " + changedAt.Local().Format("15:04") + ": Reminder"
 	tests := []struct {
 		name  string
 		items []core.Item
@@ -45,6 +54,11 @@ func TestPlan(t *testing.T) {
 		{"told for you", []core.Item{m1, m2}, []core.Item{m1}, breaks.Away, []string{"You are back: Telegram Mira [m2] open"}},
 		{"after a push", []core.Item{m1, m2}, nil, breaks.Push, []string{"After your push: 2 new items for you [m1 m2]"}},
 		{"few urgent", []core.Item{u1, u2}, nil, "", []string{"Urgent: Telegram Mira [u1] open urgent", "Urgent: Telegram Mira [u2] open urgent"}},
+		{"a reminder with an hour", []core.Item{r1, day, m1}, nil, "", []string{at + " [r1]"}},
+		{"a reminder with an hour told", []core.Item{r1}, []core.Item{r1}, breaks.Away, nil},
+		{"a reminder without an hour", []core.Item{day}, nil, breaks.Away, []string{"You are back: Reminder [day]"}},
+		{"both at a break", []core.Item{r1, day}, nil, breaks.Push, []string{at + " [r1]", "After your push: Reminder [day]"}},
+		{"many with an hour", []core.Item{r1, reminder("r2", true), reminder("r3", true), reminder("r4", true)}, nil, "", []string{"Reminders: 4 new items for you [r1 r2 r3 r4]"}},
 		{"many urgent", []core.Item{u1, u2, u3, u4}, nil, "", []string{"4 urgent items [u1 u2 u3 u4] urgent"}},
 	}
 	for _, tt := range tests {
@@ -455,6 +469,133 @@ func TestCheckReadsTheSettingsAgain(t *testing.T) {
 	check("commits on again", "After your commit: Telegram Mira")
 	now = now.Add(30 * time.Minute)
 	check("the next digest time", "Digest: 1 new for information")
+}
+
+func TestCheckInAFocus(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	var sent []string
+	w := &watcher{
+		dir: dir,
+		now: func() time.Time { return now },
+		send: func(_ context.Context, n notify.Note) (uint32, error) {
+			sent = append(sent, n.Summary)
+			return 1, nil
+		},
+		sent:     map[uint32]core.Item{},
+		settings: always(chosen(t, "")),
+		st:       openStore(t, dir, item("gl:1", core.FYI), item("m1", core.ForYou), item("u1", core.Urgent)),
+	}
+	if err := w.st.SetCursor(ctx, digestCursor, now.Add(-time.Hour).Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.st.SetFocus(ctx, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "break"), []byte("commit\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		name string
+		at   time.Time
+		want []string
+	}{
+		{"the start", now, []string{"Urgent: Telegram Mira"}},
+		{"the last minute", now.Add(59 * time.Minute), nil},
+		{"the end", now.Add(time.Hour), []string{"After your commit: Telegram Mira", "Digest: 1 new for information"}},
+	} {
+		now, sent = step.at, nil
+		if err := w.check(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(sent, step.want) {
+			t.Errorf("%s: sent %q, want %q", step.name, sent, step.want)
+		}
+	}
+}
+
+// The user chose the minute of a reminder with an hour, so a focus does not hold it back.
+func TestReminderInAFocus(t *testing.T) {
+	ctx, dir, now := context.Background(), t.TempDir(), time.Now()
+	var sent []string
+	w := &watcher{
+		dir: dir,
+		now: func() time.Time { return now },
+		send: func(_ context.Context, n notify.Note) (uint32, error) {
+			sent = append(sent, n.Body)
+			return 1, nil
+		},
+		sent:     map[uint32]core.Item{},
+		settings: always(chosen(t, "")),
+		st:       openStore(t, dir),
+	}
+	for _, r := range []store.Reminder{
+		{At: now.Add(-time.Minute), Hour: true, Text: "Call Ana"},
+		{At: now.Add(-time.Minute), Text: "Check the tax ID"},
+	} {
+		if _, _, err := w.st.AddReminder(ctx, r, now.Add(-time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.st.SetFocus(ctx, now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.st.EndSnoozes(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "break"), []byte("commit\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		name string
+		at   time.Time
+		want []string
+	}{
+		{"in the focus", now, []string{"Call Ana"}},
+		{"nothing twice", now, nil},
+		{"after the focus", now.Add(time.Hour), []string{"Check the tax ID"}},
+		{"nothing after that", now.Add(time.Hour), nil},
+	} {
+		now, sent = step.at, nil
+		if err := w.check(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(sent, step.want) {
+			t.Errorf("%s: sent %q, want %q", step.name, sent, step.want)
+		}
+	}
+}
+
+// zing watch and zingd look at the same time, in any order. The user must hear a reminder one time.
+func TestReminderTellsOnce(t *testing.T) {
+	ctx, dir, now := context.Background(), t.TempDir(), time.Now()
+	var sent []string
+	w := &watcher{
+		dir: dir,
+		now: func() time.Time { return now },
+		send: func(_ context.Context, n notify.Note) (uint32, error) {
+			sent = append(sent, n.Body)
+			return 1, nil
+		},
+		sent:     map[uint32]core.Item{},
+		settings: always(chosen(t, "")),
+		st:       openStore(t, dir),
+	}
+	if _, _, err := w.st.AddReminder(ctx, store.Reminder{At: now.Add(-time.Minute), Hour: true, Text: "Call Ana"}, now.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := w.check(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.st.EndSnoozes(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(sent, []string{"Call Ana"}) {
+		t.Errorf("sent %q, want one notification", sent)
+	}
 }
 
 // chosen gives the default settings, with other breaks when kinds is not empty.

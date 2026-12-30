@@ -9,13 +9,27 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 )
 
-// loaded holds the values that LoadSettings put in the environment. Only the other values come from outside.
-var loaded = map[string]string{}
+// mu guards the values below, because the desktop app connects a tool and reads the settings at the same time.
+var (
+	mu sync.Mutex
+	// loaded holds the values that LoadSettings put in the environment. Only the other values come from outside.
+	loaded = map[string]string{}
+	// written is the time of the settings file at the last read.
+	written time.Time
+)
 
 // FromEnvironment tells if the shell, Docker or a command line set the variable, and not the settings file.
 func FromEnvironment(key string) bool {
+	mu.Lock()
+	defer mu.Unlock()
+	return outside(key)
+}
+
+func outside(key string) bool {
 	value, set := os.LookupEnv(key)
 	old, ours := loaded[key]
 	return set && !(ours && old == value)
@@ -24,19 +38,7 @@ func FromEnvironment(key string) bool {
 // LoadSettings reads the settings file into the environment. A variable that the environment already
 // has wins, so a command line or Docker can change one setting. The file may be missing.
 func LoadSettings() error {
-	settings, err := ReadSettings()
-	if err != nil {
-		return err
-	}
-	for key, value := range settings {
-		if _, set := os.LookupEnv(key); !set {
-			if err := os.Setenv(key, value); err != nil {
-				return fmt.Errorf("settings: %w", err)
-			}
-			loaded[key] = value
-		}
-	}
-	return nil
+	return load(func(key string) bool { _, set := os.LookupEnv(key); return set }, false)
 }
 
 // ReadSettings gives the settings in the file only, without the environment. The file may be missing.
@@ -50,6 +52,22 @@ func ReadSettings() (map[string]string, error) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	return settings, nil
+}
+
+// RefreshSettings loads the settings again when another program changed the file. A login that runs keeps its values,
+// because it writes the file only at the end.
+func RefreshSettings() error {
+	at, err := settingsTime()
+	if err != nil {
+		return err
+	}
+	mu.Lock()
+	same := at.Equal(written)
+	mu.Unlock()
+	if same {
+		return nil
+	}
+	return load(outside, true)
 }
 
 // SaveSettings writes the changes into the settings file and keeps every other line as it is.
@@ -84,11 +102,63 @@ func SettingsPath() (string, error) {
 
 // Setenv puts a setting in the environment of this program, as LoadSettings does for the file.
 func Setenv(key, value string) error {
+	mu.Lock()
+	defer mu.Unlock()
 	if err := os.Setenv(key, value); err != nil {
 		return fmt.Errorf("settings: %w", err)
 	}
 	loaded[key] = value
 	return nil
+}
+
+// load puts the file in the environment, but not the keys that keep their value. With drop, a key that left the file goes away.
+func load(keeps func(string) bool, drop bool) error {
+	at, err := settingsTime()
+	if err != nil {
+		return err
+	}
+	settings, err := ReadSettings()
+	if err != nil {
+		return err
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	written = at
+	for key := range loaded {
+		if _, stays := settings[key]; !drop || stays || outside(key) {
+			continue
+		}
+		if err := os.Unsetenv(key); err != nil {
+			return fmt.Errorf("settings: %w", err)
+		}
+		delete(loaded, key)
+	}
+	for key, value := range settings {
+		if keeps(key) {
+			continue
+		}
+		if err := os.Setenv(key, value); err != nil {
+			return fmt.Errorf("settings: %w", err)
+		}
+		loaded[key] = value
+	}
+	return nil
+}
+
+// settingsTime gives the zero time when the file is missing.
+func settingsTime() (time.Time, error) {
+	path, err := SettingsPath()
+	if err != nil {
+		return time.Time{}, err
+	}
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, fmt.Errorf("settings: %w", err)
+	}
+	return info.ModTime(), nil
 }
 
 func settingsText() (path, text string, err error) {

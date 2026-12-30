@@ -14,13 +14,17 @@ RUN = docker compose run --rm dev
 VERSION = $(patsubst v%,%,$(shell git describe --tags --always --dirty))
 
 .DEFAULT_GOAL := help
-.PHONY: down fmt help install lint logs release shell test tidy up vuln zing
+.PHONY: app down fmt help install lint logs release shell test tidy up vuln zing
 
 # Docker makes a missing folder as root, and then Go cannot write to it.
-fmt install lint release shell test tidy up vuln zing: | $(ZCACHE)
+app fmt install lint release shell test tidy up vuln zing: | $(ZCACHE)
 
 $(ZCACHE):
 	mkdir -p $@
+
+# Wails needs the tag purego to work without C. The tag production leaves out its tools for developers.
+app: ## Build the desktop app for the host into .bin/zing-app
+	$(RUN) env CGO_ENABLED=0 GOARCH=$(HOST_ARCH) GOOS=$(HOST_OS) go build -tags purego,production -o .bin/zing-app ./cmd/zing-app
 
 down: ## Stop zingd
 	docker compose down
@@ -37,7 +41,7 @@ install: ## Build zing for the host into .bin/zing, for bin/zing
 	touch .bin/zing
 
 lint: ## Check formatting and run go vet
-	$(RUN) sh -c 'test -z "$$(gofmt -l $(GO_FILES))" || { gofmt -l $(GO_FILES); exit 1; }; go vet ./... && GOOS=darwin go vet ./...'
+	$(RUN) sh -c 'test -z "$$(gofmt -l $(GO_FILES))" || { gofmt -l $(GO_FILES); exit 1; }; go vet ./... && GOOS=darwin go vet ./... && CGO_ENABLED=0 go vet -tags purego ./cmd/zing-app'
 
 logs: ## Follow the zingd logs
 	docker compose logs -f zingd

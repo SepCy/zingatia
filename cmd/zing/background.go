@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -13,8 +12,9 @@ import (
 
 	"github.com/sepcy/zingatia/internal/clean"
 	"github.com/sepcy/zingatia/internal/config"
+	"github.com/sepcy/zingatia/internal/connect"
 	"github.com/sepcy/zingatia/internal/core/store"
-	"github.com/sepcy/zingatia/internal/filelock"
+	"github.com/sepcy/zingatia/internal/polls"
 )
 
 const (
@@ -74,7 +74,7 @@ func (p prompter) finish(ctx context.Context, changed []string) error {
 	if len(changed) > 0 || !running {
 		// A fast zingd can write its files before systemctl returns, so zing notes the old files first.
 		dir := filepath.Dir(config.DBPath())
-		old, before := stamps(dir), polled(dir)
+		old, before := stamps(dir), polls.Answers(dir)
 		if err := p.start(ctx, running); err != nil {
 			p.noBackground(err)
 			return nil
@@ -147,28 +147,16 @@ func waitFor(changed []string, running bool) []string {
 	return ids
 }
 
-// polled reads the line of each tool in polled.txt: "<tool> ok|failed <process>". zingd writes it when a tool answers.
-func polled(dir string) map[string][]string {
-	text, _ := os.ReadFile(filepath.Join(dir, "polled.txt"))
-	lines := map[string][]string{}
-	for _, line := range strings.Split(string(text), "\n") {
-		if fields := strings.Fields(line); len(fields) == 3 {
-			lines[fields[0]] = fields
-		}
-	}
-	return lines
-}
-
 // firstPoll shows each tool when it answers. A line counts only when it comes from a zingd that did not write the old
 // lines, so it does not need the clock, and a fast poll that ends before zing looks still counts.
-func (p prompter) firstPoll(ctx context.Context, old map[string]time.Time, before map[string][]string, ids []string) pollState {
+func (p prompter) firstPoll(ctx context.Context, old map[string]time.Time, before map[string]polls.Answer, ids []string) pollState {
 	fmt.Fprintln(p.out, "zing waits for the first answers of your tools. To see the list now, press Enter.")
 	stopped, stop := p.untilEnter(ctx)
 	defer stop()
 	dir := filepath.Dir(config.DBPath())
 	known := map[string]bool{}
-	for _, fields := range before {
-		known[fields[2]] = true
+	for _, a := range before {
+		known[a.Process] = true
 	}
 	limit := time.NewTimer(p.patience)
 	defer limit.Stop()
@@ -200,7 +188,7 @@ func (p prompter) firstPoll(ctx context.Context, old map[string]time.Time, befor
 	}
 	got.alive = got.alive || changed(dir, "status.txt", old)
 	for i, id := range got.waiting {
-		got.waiting[i] = toolName(id)
+		got.waiting[i] = connect.ToolName(id)
 	}
 	return got
 }
@@ -223,14 +211,14 @@ func (p prompter) untilEnter(ctx context.Context) (context.Context, context.Canc
 
 // check shows the tools that answered since the last check, and takes them out of the wait.
 func (p prompter) check(ctx context.Context, dir string, known map[string]bool, got *pollState) {
-	lines := polled(dir)
+	answers := polls.Answers(dir)
 	got.waiting = slices.DeleteFunc(got.waiting, func(id string) bool {
-		fields, ok := lines[id]
-		if !ok || known[fields[2]] {
+		a, ok := answers[id]
+		if !ok || known[a.Process] {
 			return false
 		}
 		got.alive = true
-		p.answered(ctx, id, fields[1] == "ok", got)
+		p.answered(ctx, id, a.OK, got)
 		return true
 	})
 }
@@ -240,7 +228,7 @@ func (p prompter) answered(ctx context.Context, id string, ok bool, got *pollSta
 		fmt.Fprintln(p.out)
 		got.dotted = false
 	}
-	name := toolName(id)
+	name := connect.ToolName(id)
 	if !ok {
 		got.failing = append(got.failing, name)
 		fmt.Fprintf(p.out, "  %s: zingd cannot read it now.\n", name)
@@ -270,13 +258,6 @@ func countItems(ctx context.Context, source string) int {
 	return n
 }
 
-func toolName(id string) string {
-	if i := slices.IndexFunc(connections, func(c connection) bool { return c.id == id }); i >= 0 {
-		return connections[i].name
-	}
-	return id
-}
-
 func changed(dir, name string, old map[string]time.Time) bool {
 	info, err := os.Stat(filepath.Join(dir, name))
 	if err != nil {
@@ -284,18 +265,6 @@ func changed(dir, name string, old map[string]time.Time) bool {
 	}
 	before, existed := old[name]
 	return !existed || !info.ModTime().Equal(before)
-}
-
-// otherZingd finds a zingd outside the service manager: one with the lock of this data, or one in Docker or in a terminal.
-func otherZingd(dir string) bool {
-	release, ok, err := filelock.TryLock(filepath.Join(dir, "zingd.lock"))
-	if err == nil && !ok {
-		return true
-	}
-	if err == nil {
-		release()
-	}
-	return exec.Command("pgrep", "-x", "zingd").Run() == nil
 }
 
 func (p prompter) firstList(ctx context.Context, got pollState) error {

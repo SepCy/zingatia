@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/sepcy/zingatia/internal/adapter"
@@ -19,6 +20,11 @@ type SourceError struct {
 // Run polls all sources at the same time, so a slow source does not delay the items of another one.
 // done, when it is not nil, runs for each source when its items are in the store. It can run in more goroutines at the same time.
 func Run(ctx context.Context, st *store.Store, sources []adapter.Source, set rules.Set, done func(source string, err error)) error {
+	chosen, err := st.Choices(ctx)
+	if err != nil {
+		return err
+	}
+	sources = slices.DeleteFunc(slices.Clone(sources), func(src adapter.Source) bool { return slices.Contains(chosen.Off, src.ID()) })
 	// Each goroutine writes only its own element, so the errors need no lock and keep the poll order.
 	errs := make([]error, len(sources))
 	var polls sync.WaitGroup
@@ -35,7 +41,9 @@ func Run(ctx context.Context, st *store.Store, sources []adapter.Source, set rul
 	}
 	polls.Wait()
 	// A rule can read the age of an item, so an item that no poll returned can change priority too.
-	if err := st.Reprioritize(ctx, set.Prioritize); err != nil {
+	if chosen, err = st.Choices(ctx); err != nil {
+		errs = append(errs, err)
+	} else if err := st.Reprioritize(ctx, chosen.Rules(set).Prioritize); err != nil {
 		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
@@ -71,7 +79,12 @@ func runOne(ctx context.Context, st *store.Store, src adapter.Source, set rules.
 		return err
 	}
 	res, err := src.Poll(ctx, cursor)
-	set.Apply(res.Items)
+	// A poll can take minutes, and the user can change a rule in that time.
+	chosen, choicesErr := st.Choices(ctx)
+	if choicesErr != nil {
+		return errors.Join(err, choicesErr)
+	}
+	chosen.Rules(set).Apply(res.Items)
 	if err != nil {
 		// A source can read a part of its items. The cursor stays, so the next poll reads the missing part.
 		return errors.Join(err, st.Upsert(ctx, res.Items))

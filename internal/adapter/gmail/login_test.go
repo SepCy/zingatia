@@ -2,6 +2,7 @@ package gmail
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -144,7 +145,9 @@ func startLogin(t *testing.T, cfg Config) (chanWriter, <-chan error) {
 	}
 	out := make(chanWriter, 20)
 	done := make(chan error, 1)
-	go func() { done <- login(context.Background(), cfg, ln, out) }()
+	go func() {
+		done <- login(context.Background(), cfg, ln, func(address string) { fmt.Fprintln(out, address) }, out)
+	}()
 	return out, done
 }
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Writes the licences of Go and of each module that is linked into zing and zingd to one file.
+# Writes the licences of Go and of each module that is linked into zing, zingd and zing-app to one file.
 # It needs Go, so run it in the Go container:
 #   docker compose run --rm dev sh bin/third-party-licenses.sh THIRD_PARTY_LICENSES linux/amd64
 set -eu
@@ -31,12 +31,15 @@ for platform; do
 	GOARCH=${platform#*/} GOOS=${platform%/*} go list -deps -f \
 		'{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{"\t"}}{{.Dir}}{{"\t"}}{{$.Dir}}{{end}}{{end}}' \
 		./cmd/zing ./cmd/zingd >> "$tmp/packages"
+	[ "${platform%/*}" != linux ] || GOARCH=${platform#*/} GOOS=linux go list -tags purego,production -deps -f \
+		'{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{"\t"}}{{.Dir}}{{"\t"}}{{$.Dir}}{{end}}{{end}}' \
+		./cmd/zing-app >> "$tmp/packages"
 done
 sort -u "$tmp/packages" > "$tmp/sorted"
 cut -f 1,2 "$tmp/sorted" | uniq > "$tmp/modules"
 
 {
-	printf 'zing and zingd contain Go and the modules below. Each part has its own licence.\n'
+	printf 'zing, zingd and zing-app contain Go and the modules below. Each part has its own licence.\n'
 	goroot=$(go env GOROOT)
 	for file in $(licences "$goroot"); do
 		show "$(go env GOVERSION), the Go standard library: ${file##*/}" "$file"

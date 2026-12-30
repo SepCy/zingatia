@@ -10,13 +10,20 @@ import (
 	"github.com/sepcy/zingatia/internal/core"
 )
 
-// PrivateTitle stands in for the title of an item whose text stays private.
-const PrivateTitle = "Private message"
+// Calendar is the source of the meetings that come from a calendar file. They are in the plan and are no items.
+const Calendar = "calendar"
+
+// PrivateMeeting, PrivateReminder and PrivateTitle stand in for a title that stays private.
+const (
+	PrivateMeeting  = "Private meeting"
+	PrivateReminder = "Private reminder"
+	PrivateTitle    = "Private message"
+)
 
 const all = "all"
 
-// Mail and chat sources. Their text stays private until the user shares the source.
-var private = []string{"gmail", "jmap", "outlook", "slack", "telegram"}
+// Mail and chat sources, the meetings and the reminders. Their text stays private until the user shares the source.
+var private = []string{Calendar, "gmail", "jmap", "outlook", core.SourceReminder, "slack", "telegram"}
 
 // Policy has the choices of the user. The zero value shares no mail and no chat.
 type Policy struct {
@@ -52,9 +59,7 @@ func (p Policy) Item(it core.Item) (core.Item, bool) {
 		return core.Item{}, false
 	}
 	if !p.readable(it) {
-		it.Author, it.Body, it.Container, it.Facts, it.URL = "", "", "", nil, ""
-		it.Title = PrivateTitle
-		return it, true
+		return conceal(it), true
 	}
 	it.Author = Redact(it.Author)
 	it.Body = core.Untrusted(Redact(string(it.Body)))
@@ -68,6 +73,19 @@ func (p Policy) Item(it core.Item) (core.Item, bool) {
 	it.Title = Redact(it.Title)
 	it.URL = Redact(it.URL)
 	return it, true
+}
+
+// conceal keeps the day of a reminder, but not its folder: the name of a folder can be the name of a client.
+func conceal(it core.Item) core.Item {
+	it.Author, it.Body, it.Container, it.Facts, it.URL = "", "", "", nil, ""
+	it.Title = PrivateTitle
+	if it.Source == core.SourceReminder {
+		due := it.Reminder.Due
+		it.Facts = []core.Fact{{Label: "Day", Value: core.Untrusted(due.Local().Format("Monday 2 January 2006"))}}
+		it.Reminder = core.Reminder{Due: due}
+		it.Title = PrivateReminder
+	}
+	return it
 }
 
 // Readable tells whether an agent can read the text of the item.
@@ -91,8 +109,9 @@ func name(s string) string {
 	return strings.ToLower(strings.TrimLeft(clean.Line(s), "@#"))
 }
 
-// Only an error and an issue are open by default, so a new kind of item stays private until this code knows it.
+// Only an error and an issue are open by default, so a new kind of item stays private until this code knows it. The user
+// opens one reminder with the c key.
 func (p Policy) readable(it core.Item) bool {
 	open := (it.Kind == core.KindError || it.Kind == core.KindIssue) && !slices.Contains(private, it.Source)
-	return open || slices.Contains(p.shared, all) || slices.Contains(p.shared, it.Source)
+	return open || it.Reminder.Shared || slices.Contains(p.shared, all) || slices.Contains(p.shared, it.Source)
 }

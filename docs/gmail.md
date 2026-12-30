@@ -87,7 +87,8 @@ You can do one of these two things:
 ## Priority
 
 - Bulk mail is mail from a mailing list, or mail in the Promotions, Social or Updates tab.
-- A mail that is not bulk mail and has your address in To gives "For you".
+- Automatic mail comes from an address such as `no-reply@` or `notifications@`.
+- A mail that is not bulk or automatic and has your address in To gives "For you".
 - All other mail gives "For information".
 
 Your address comes from your Google profile. You do not write it in the settings.

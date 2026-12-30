@@ -177,6 +177,10 @@ func progress(path string) func(source string, err error) {
 }
 
 func refresh(ctx context.Context, st *store.Store, dir string) {
+	// The files must also name the items that come back now.
+	if err := st.EndSnoozes(ctx); err != nil {
+		slog.Warn("zingd did not end the snoozes", "err", err)
+	}
 	if err := writeSummaries(ctx, st, dir); err != nil {
 		slog.Warn("zingd did not write the summary files", "err", err)
 	}
