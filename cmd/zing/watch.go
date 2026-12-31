@@ -10,9 +10,11 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -47,8 +49,12 @@ var errBusy = errors.New("another process holds announced.lock")
 var tsvField = strings.NewReplacer("\t", " ", "\r\n", " ", "\n", " ", "\r", " ")
 
 type watcher struct {
+	// app is the path of the desktop app. It is empty on a computer without the app.
+	app    string
 	breaks breaks.Settings
-	dir    string
+	// digests has the notifications that open the app with the digest.
+	digests []uint32
+	dir     string
 	// due is the break that has no notification yet. It is empty when no break waits.
 	due      breaks.Kind
 	idle     func(context.Context) (time.Duration, error)
@@ -59,6 +65,7 @@ type watcher struct {
 	sent     map[uint32]core.Item
 	settings func() (breaks.Settings, error)
 	st       *store.Store
+	start    func(path string, args ...string) error
 	started  bool
 	// wrong is the last problem in the settings, so the log gets it one time.
 	wrong string
@@ -89,6 +96,7 @@ func watch(ctx context.Context, st *store.Store, args []string) error {
 	}
 	desktop := notify.New(runtime.GOOS)
 	w := &watcher{
+		app:    desktopApp(),
 		breaks: standard,
 		dir:    dir,
 		idle:   pickIdle(ctx, desktop.IdleSources(time.Now)),
@@ -101,6 +109,7 @@ func watch(ctx context.Context, st *store.Store, args []string) error {
 		sent:     map[uint32]core.Item{},
 		settings: config.Breaks,
 		st:       st,
+		start:    browser.Start,
 	}
 	clicks, err := desktop.Clicks(ctx)
 	if err != nil {
@@ -132,6 +141,19 @@ func watch(ctx context.Context, st *store.Store, args []string) error {
 		case <-ticker.C:
 		}
 	}
+}
+
+// desktopApp gives the path of zing-app next to zing, or nothing on a computer without it.
+func desktopApp() string {
+	zing, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	path, err := exec.LookPath(filepath.Join(filepath.Dir(zing), "zing-app"))
+	if err != nil {
+		return ""
+	}
+	return path
 }
 
 // writeIcon puts the logo next to the database, because the desktop reads the icon from a file.
@@ -373,7 +395,7 @@ func group(items []core.Item, singles int, reason string) []notice {
 		notices = append(notices, notice{[]core.Item{it}, notify.Note{
 			Body:    cut(it.Title, titleRunes),
 			Open:    it.URL != "",
-			Summary: cmp.Or(reason, headings[it.Priority]) + ": " + place(it),
+			Summary: cmp.Or(reason, headings[it.Priority]) + ": " + digest.Place(it),
 			Urgent:  reason == "",
 		}})
 	}
@@ -387,20 +409,12 @@ func summary(items []core.Item, reason string) notice {
 	}
 	var rows []string
 	for _, it := range items[:min(len(items), summaryRows)] {
-		rows = append(rows, place(it)+": "+shortTitle(it))
+		rows = append(rows, digest.Place(it)+": "+shortTitle(it))
 	}
 	if len(items) > summaryRows {
 		rows = append(rows, fmt.Sprintf("And %d more.", len(items)-summaryRows))
 	}
 	return notice{items, notify.Note{Body: strings.Join(rows, "\n"), Summary: head, Urgent: reason == ""}}
-}
-
-func place(it core.Item) string {
-	name := core.SourceName(it.Source)
-	if it.Container == "" {
-		return name
-	}
-	return name + " " + it.Container
 }
 
 // shortTitle drops the chat name that starts a Slack or Telegram title, because the row already starts with it.
@@ -445,10 +459,16 @@ func (w *watcher) tellDigest(ctx context.Context) error {
 			return err
 		}
 		if len(items) > 0 {
-			if _, err := w.send(ctx, digestNote(items)); err != nil {
+			note := digestNote(items)
+			note.Open = w.app != ""
+			id, err := w.send(ctx, note)
+			if err != nil {
 				return err
 			}
-			if err := w.st.MarkDigested(ctx, items); err != nil {
+			if note.Open {
+				w.digests = append(w.digests, id)
+			}
+			if err := w.st.MarkDigested(ctx, items, now); err != nil {
 				return err
 			}
 		}
@@ -456,26 +476,18 @@ func (w *watcher) tellDigest(ctx context.Context) error {
 	return w.st.SetCursor(ctx, digestCursor, now.Format(time.RFC3339))
 }
 
-// digestNote gives one row for each chat or project, because most items for information come in groups.
+// digestNote gives one row for each chat or project.
 func digestNote(items []core.Item) notify.Note {
-	var places []string
-	groups := map[string][]core.Item{}
-	for _, it := range items {
-		p := place(it)
-		if len(groups[p]) == 0 {
-			places = append(places, p)
-		}
-		groups[p] = append(groups[p], it)
-	}
+	groups := digest.ByPlace(items)
 	var rows []string
 	shown := 0
-	for _, p := range places[:min(len(places), summaryRows)] {
-		text := fmt.Sprintf("%d new", len(groups[p]))
-		if len(groups[p]) == 1 {
-			text = shortTitle(groups[p][0])
+	for _, g := range groups[:min(len(groups), summaryRows)] {
+		text := fmt.Sprintf("%d new", len(g.Items))
+		if len(g.Items) == 1 {
+			text = shortTitle(g.Items[0])
 		}
-		rows = append(rows, p+": "+text)
-		shown += len(groups[p])
+		rows = append(rows, g.Name+": "+text)
+		shown += len(g.Items)
 	}
 	if shown < len(items) {
 		rows = append(rows, fmt.Sprintf("And %d more.", len(items)-shown))
@@ -483,8 +495,13 @@ func digestNote(items []core.Item) notify.Note {
 	return notify.Note{Body: strings.Join(rows, "\n"), Summary: fmt.Sprintf("Digest: %d new for information", len(items))}
 }
 
-// A click on a notification opens the item, so the user has seen it.
+// A click on a notification opens the item, so the user has seen it. A click on a digest opens the desktop app.
 func (w *watcher) click(ctx context.Context, id uint32) error {
+	if i := slices.Index(w.digests, id); i >= 0 {
+		// A desktop can send one click two times.
+		w.digests = slices.Delete(w.digests, i, i+1)
+		return w.start(w.app, "--digest")
+	}
 	it, ok := w.sent[id]
 	if !ok {
 		return nil

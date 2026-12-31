@@ -195,3 +195,54 @@ func ok(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// Done in a terminal comes after the change in the calendar, so the undo of that change must not open the task again.
+func TestUndoKeepsWhatATerminalFinished(t *testing.T) {
+	ctx := context.Background()
+	for name, edit := range map[string]func(*plan.Plan) error{
+		"longer":  func(p *plan.Plan) error { p.Find(1).Minutes = 90; return nil },
+		"removed": func(p *plan.Plan) error { p.Remove(1); return nil },
+	} {
+		t.Run(name, func(t *testing.T) {
+			st := planned(t)
+			before := planOf(t, st)
+			minutes := before.Find(1).Minutes
+			ok(t, st.EditPlan(ctx, edit))
+			ok(t, st.Done(ctx, "gitlab:1"))
+			if found, err := st.UndoPlan(ctx); err != nil || !found {
+				t.Fatalf("UndoPlan = %v, %v", found, err)
+			}
+			after := planOf(t, st)
+			if task := after.Find(1); task == nil || task.Done.IsZero() || task.Minutes != minutes {
+				t.Errorf("after UndoPlan: %+v, want the old length and done", task)
+			}
+			if _, found, err := st.Undo(ctx); err != nil || !found {
+				t.Fatalf("Undo = %v, %v", found, err)
+			}
+			after = planOf(t, st)
+			if task := after.Find(1); task == nil || !task.Done.IsZero() {
+				t.Errorf("after Undo: %+v, want an open task", task)
+			}
+		})
+	}
+}
+
+func TestUndoOpensATaskThatChangedAfterDone(t *testing.T) {
+	ctx, st := context.Background(), planned(t)
+	ok(t, st.Done(ctx, "gitlab:1"))
+	ok(t, st.EditPlan(ctx, func(p *plan.Plan) error { p.Find(1).Project = 7; return nil }))
+	if _, found, err := st.Undo(ctx); err != nil || !found {
+		t.Fatalf("Undo = %v, %v", found, err)
+	}
+	p := planOf(t, st)
+	if task := p.Find(1); !task.Done.IsZero() || task.Project != 7 {
+		t.Errorf("after Undo: %+v, want an open task in project 7", task)
+	}
+	if found, err := st.UndoPlan(ctx); err != nil || !found {
+		t.Fatalf("UndoPlan = %v, %v", found, err)
+	}
+	p = planOf(t, st)
+	if task := p.Find(1); !task.Done.IsZero() || task.Project != 0 {
+		t.Errorf("after UndoPlan: %+v, want an open task without a project", task)
+	}
+}

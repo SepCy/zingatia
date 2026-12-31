@@ -14,7 +14,20 @@ const inLane = (it, lane) => (lane === "all" ? it.lane !== "fyi" : it.lane === l
 export function visible(state, ui) {
 	const words = ui.query.trim().toLowerCase();
 	const found = state.items.filter((it) => (words ? matches(it, words) : inLane(it, ui.lane)) && (!ui.tool || it.source === ui.tool));
-	return groups.flatMap(([id]) => found.filter((it) => it.group === id));
+	return sections(state, ui, found).flatMap((s) => s.items);
+}
+
+// sections puts the items of the last digest first, by chat or project, because the list for information is long.
+function sections(state, ui, found) {
+	const digest = ui.lane !== "fyi" || ui.query.trim() ? [] : digestOf(state).map((g) => ({ ...g, digest: true, items: g.items.filter((it) => found.includes(it)) }));
+	const told = new Set(digest.flatMap((g) => g.items));
+	return [...digest, ...groups.map(([id, name, sign]) => ({ items: found.filter((it) => it.group === id && !told.has(it)), name, sign }))].filter((s) => s.items.length);
+}
+
+// digestOf gives the groups of the digest with their items. The state can be one project only.
+export function digestOf(state) {
+	const byKey = new Map(state.items.map((it) => [it.key, it]));
+	return state.digest.groups.map((g) => ({ items: g.keys.map((key) => byKey.get(key)).filter(Boolean), name: g.name })).filter((g) => g.items.length);
 }
 
 const matches = (it, words) => [it.title, it.person, it.from, it.key, ...it.lines.map((l) => `${l.topic ?? ""} ${l.name} ${l.text}`)].join(" ").toLowerCase().includes(words);
@@ -27,7 +40,7 @@ export function inbox(state, ui, on) {
 	const tools = [...new Set(inTabs.map((it) => it.source))].sort();
 	const next = item && list[list.indexOf(item) + 1];
 	const empty = searching || ui.tool ? text.noMatch : text.calm;
-	return h("div", { class: item ? "inbox reading" : "inbox" },
+	return h("div", { class: item && !ui.list ? "inbox reading" : "inbox" },
 		h("section", { "aria-label": text.inbox, class: "rows", "data-keep": "rows" },
 			h("div", { class: "filters" },
 				h("div", { class: "chips" }, lanes.map(([id, name]) => {
@@ -39,18 +52,25 @@ export function inbox(state, ui, on) {
 					const name = state.items.find((it) => it.source === t).tool;
 					return h("button", { "aria-label": name, "aria-pressed": String(ui.tool === t), class: "chip pic", "data-id": "tool-" + t, onclick: () => on.tool(t), title: name }, logo(t));
 				}))),
-			list.length ? groups.map(([id, name, sign]) => group(name, sign, list.filter((it) => it.group === id), state, ui, on)) : h("p", { class: "empty" }, empty)),
+			list.length ? rows(state, ui, list, on) : h("p", { class: "empty" }, empty)),
 		h("div", { class: "read", "data-keep": "read" }, h("div", {},
+			item && h("button", { class: "link tolist", "data-id": "to-list", onclick: on.list }, text.toList),
 			told(ui.note, on.undo),
 			item ? reading(state, ui, item, next, on) : h("div", { class: "calm" }, h("span", { class: "disc" }, icon("check", 28)), h("h2", {}, empty)))));
 }
 
-function group(name, sign, items, state, ui, on) {
-	return items.length > 0 && h("div", { class: "group" }, h("h2", {}, icon(sign, 16, 2.2), name),
-		items.map((it) => h("button", { "aria-pressed": String(ui.selected === it.key), class: "line", "data-id": "i-" + it.key, onclick: () => on.select(it.key) },
-			disc(it),
-			h("span", { class: "grow" }, h("b", { class: "cut" }, it.person || it.title, it.client && h("span", { class: "tag" }, text.client)), h("span", { class: "sub cut" }, preview(it))),
-			h("span", { class: "side" }, h("span", { class: it.lane === "urgent" ? "hot small" : "quiet small" }, it.age), label(state, it.project)))));
+function rows(state, ui, list, on) {
+	const all = sections(state, ui, list), lines = (s) => s.items.map((it) => line(it, state, ui, on));
+	const digest = all.filter((s) => s.digest);
+	return [digest.length > 0 && h("div", { class: "group" }, h("h2", {}, icon("mail", 16, 2.2), `${text.digestNew}, ${state.digest.at}`), digest.map((s) => [h("h3", { class: "cut" }, s.name), lines(s)])),
+		all.filter((s) => !s.digest).map((s) => h("div", { class: "group" }, h("h2", {}, icon(s.sign, 16, 2.2), s.name), lines(s)))];
+}
+
+function line(it, state, ui, on) {
+	return h("button", { "aria-pressed": String(ui.selected === it.key), class: "line", "data-id": "i-" + it.key, onclick: () => on.select(it.key) },
+		disc(it),
+		h("span", { class: "grow" }, h("b", { class: "cut" }, it.person || it.title, it.client && h("span", { class: "tag" }, text.client)), h("span", { class: "sub cut" }, preview(it))),
+		h("span", { class: "side" }, h("span", { class: it.lane === "urgent" ? "hot small" : "quiet small" }, it.age), label(state, it.project)));
 }
 
 function disc(it, big) {

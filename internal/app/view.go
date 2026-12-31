@@ -14,6 +14,7 @@ import (
 	"github.com/sepcy/zingatia/internal/clean"
 	"github.com/sepcy/zingatia/internal/core"
 	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/digest"
 	"github.com/sepcy/zingatia/internal/plan"
 	"github.com/sepcy/zingatia/internal/polls"
 )
@@ -28,6 +29,7 @@ var (
 type State struct {
 	Checked string   `json:"checked"`
 	Date    string   `json:"date"`
+	Digest  Digest   `json:"digest"`
 	Failing []string `json:"failing"`
 	Focus   string   `json:"focus"`
 	Items   []Item   `json:"items"`
@@ -38,6 +40,19 @@ type State struct {
 	Today string   `json:"today"`
 	// Waiting has the tools that want fewer requests. The next poll tries them again, so the user does nothing.
 	Waiting []string `json:"waiting"`
+}
+
+// Digest is the last digest. New is false when the user opened it, or when none of its items is left.
+type Digest struct {
+	At     string        `json:"at"`
+	Groups []DigestGroup `json:"groups"`
+	ID     string        `json:"id"`
+	New    bool          `json:"new"`
+}
+
+type DigestGroup struct {
+	Keys []string `json:"keys"`
+	Name string   `json:"name"`
 }
 
 // Later is one time when a hidden item can come back. At is empty when it moves with the clock.
@@ -124,6 +139,39 @@ func view(items []core.Item, chosen choices.Choices, notes map[string][]store.No
 	}
 	s.Later = laters(now, chosen.Hours.OrDefault())
 	return s
+}
+
+// showDigest leaves out the items that are done or hidden, and the ones that need the user now.
+func showDigest(last store.Digest, items []core.Item, now time.Time) Digest {
+	d := Digest{Groups: []DigestGroup{}}
+	left := map[string]core.Item{}
+	for _, it := range items {
+		if it.Priority == core.FYI {
+			left[it.Key] = it
+		}
+	}
+	var found []core.Item
+	for _, key := range last.Keys {
+		if it, ok := left[key]; ok {
+			found = append(found, it)
+		}
+	}
+	if len(found) == 0 {
+		return d
+	}
+	for _, g := range digest.ByPlace(found) {
+		shown := DigestGroup{Name: clean.Line(g.Name)}
+		for _, it := range g.Items {
+			shown.Keys = append(shown.Keys, it.Key)
+		}
+		d.Groups = append(d.Groups, shown)
+	}
+	at := last.At.In(now.Location())
+	d.At, d.ID, d.New = at.Format("15:04"), last.At.Format(time.RFC3339Nano), !last.Opened
+	if at.Format(dayLayout) != now.Format(dayLayout) {
+		d.At = at.Format("Monday, 15:04")
+	}
+	return d
 }
 
 // queue puts urgent items first. In each lane, the item that waits the longest comes first.

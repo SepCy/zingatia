@@ -8,10 +8,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/sepcy/zingatia/internal/clean"
@@ -30,6 +32,9 @@ type Note struct {
 
 // A notification server that does not answer must not stop the watch loop.
 const callTimeout = 5 * time.Second
+
+// In GNOME, a helper program owns the notification service, but the shell itself sends the click.
+var clickSenders = []string{"org.freedesktop.Notifications", "org.gnome.Shell"}
 
 var (
 	clickLine = regexp.MustCompile(`\.ActionInvoked \(uint32 (\d+), 'default'\)`)
@@ -83,36 +88,46 @@ func Send(ctx context.Context, run Run, n Note) (uint32, error) {
 	return uint32(id), nil
 }
 
-// Clicks sends the id of each note that the user clicks. The channel closes when gdbus monitor
+// Clicks sends the id of each note that the user clicks. The channel closes when each gdbus monitor
 // stops, for example when ctx ends.
 func Clicks(ctx context.Context) (<-chan uint32, error) {
-	cmd := exec.CommandContext(ctx, "gdbus", "monitor", "--session",
-		"--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications")
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, fmt.Errorf("notify: %w", err)
-	}
-	if err := cmd.Start(); err != nil {
-		return nil, fmt.Errorf("notify: %w", err)
-	}
 	ids := make(chan uint32)
-	go func() {
-		defer close(ids)
-		defer cmd.Wait()
-		lines := bufio.NewScanner(out)
-		for lines.Scan() {
-			id, ok := clicked(lines.Text())
-			if !ok {
-				continue
-			}
-			select {
-			case ids <- id:
-			case <-ctx.Done():
-				return
-			}
+	var monitors sync.WaitGroup
+	for _, sender := range clickSenders {
+		cmd := exec.CommandContext(ctx, "gdbus", "monitor", "--session",
+			"--dest", sender, "--object-path", "/org/freedesktop/Notifications")
+		out, err := cmd.StdoutPipe()
+		if err != nil {
+			return nil, fmt.Errorf("notify: %w", err)
 		}
+		if err := cmd.Start(); err != nil {
+			return nil, fmt.Errorf("notify: %w", err)
+		}
+		monitors.Go(func() {
+			defer cmd.Wait()
+			readClicks(ctx, out, ids)
+		})
+	}
+	go func() {
+		monitors.Wait()
+		close(ids)
 	}()
 	return ids, nil
+}
+
+func readClicks(ctx context.Context, out io.Reader, ids chan<- uint32) {
+	lines := bufio.NewScanner(out)
+	for lines.Scan() {
+		id, ok := clicked(lines.Text())
+		if !ok {
+			continue
+		}
+		select {
+		case ids <- id:
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 func clicked(line string) (uint32, bool) {

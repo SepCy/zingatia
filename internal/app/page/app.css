@@ -184,6 +184,9 @@ svg { flex: none; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .act { height: 44px; padding: 0 18px; border: 1px solid var(--c5A6C90); border-radius: 10px; background: transparent; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .act.first { background: #2563EB; border-color: #2563EB; color: #FFF; }
+.digest { width: 100%; min-height: 44px; padding: 0 16px; border: 1px solid var(--c2A3855); border-radius: 10px; background: transparent; color: var(--cC3CDE2); text-align: left; display: flex; align-items: center; gap: 10px; }
+.link.tolist { display: none; justify-self: start; }
+.group h3 { padding: 10px 20px 4px; font-size: 13px; font-weight: 600; color: var(--cC3CDE2); }
 .hint { margin-top: 12px; font-size: 13px; color: var(--cA9B4CC); }
 
 .dashboard { width: 100%; max-width: 1360px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
@@ -529,6 +532,7 @@ dialog > .acts { position: sticky; bottom: -24px; z-index: 2; margin: 12px -24px
 	.cards { grid-template-columns: minmax(0, 1fr); }
 	.inbox { grid-template-columns: minmax(0, 1fr); }
 	.inbox.reading .rows, .inbox:not(.reading) .read { display: none; }
+	.link.tolist { display: block; }
 }
 
 .first:empty { display: none; }

@@ -11,6 +11,37 @@ import (
 
 const MaxItems = 10
 
+// Group has the items of one chat or project.
+type Group struct {
+	Items []core.Item
+	Name  string
+}
+
+// ByPlace keeps the order of the items. Most items for information come in groups, so the user reads them by place.
+func ByPlace(items []core.Item) []Group {
+	var groups []Group
+	at := map[string]int{}
+	for _, it := range items {
+		name := Place(it)
+		i, ok := at[name]
+		if !ok {
+			i = len(groups)
+			at[name] = i
+			groups = append(groups, Group{Name: name})
+		}
+		groups[i].Items = append(groups[i].Items, it)
+	}
+	return groups
+}
+
+func Place(it core.Item) string {
+	name := core.SourceName(it.Source)
+	if it.Container == "" {
+		return name
+	}
+	return name + " " + it.Container
+}
+
 func Status(counts map[core.Priority]int) string {
 	return fmt.Sprintf("⚑%d ●%d ○%d", counts[core.Urgent], counts[core.ForYou], counts[core.FYI])
 }

@@ -1,5 +1,6 @@
 import { doNow } from "./actions.js";
 import { box, clock, colorOf, days, dayName, focusOf, hours, inHours, keyOf, look, share, signOf } from "./calendar.js";
+import { digestOf } from "./inbox.js";
 import { text } from "./text.js";
 import { h, icon, label, labelOf, logo, preview, ring, told, top } from "./ui.js";
 
@@ -28,6 +29,7 @@ export function dashboard(state, ui, on) {
 			card("inbox", text.forYou, yours.length, tools(yours), yours.length ? text.canWait : text.nobody, () => on.lane("for_you")),
 			card("check", text.tasksToday, today.length ? `${done} ${text.of} ${today.length}` : "0", ring(today.length ? done / today.length : 0), today.length ? text.doneInCalendar : text.noTasksToday, on.calendar),
 			card("clock", text.focusWeek, `${inHours(week.reduce((n, [, m]) => n + m, 0))} h`, bars(week, cal.today), text.focusTasks, on.calendar)),
+		digestLine(state, on),
 		told(ui.note, on.undo),
 		h("div", { class: "dash" },
 			h("div", { class: "stack" },
@@ -52,6 +54,13 @@ function summary(state, urgent, left) {
 	if (urgent && left) return `${text.youHave} ${items} ${text.and} ${tasks}`;
 	if (urgent) return `${text.youHave} ${items}.`;
 	return left ? `${text.youHave} ${tasks}` : text.allTasksDone;
+}
+
+// digestLine never counts as work. It goes away when the user opened the digest.
+function digestLine(state, on) {
+	const n = digestOf(state).reduce((sum, g) => sum + g.items.length, 0);
+	return state.digest.new && n > 0 && h("button", { class: "digest", "data-id": "digest", onclick: () => on.lane("fyi") }, icon("mail", 17),
+		h("span", { class: "grow cut" }, `${text.digest}, ${state.digest.at}: ${n} ${text.digestItems}`), icon("more", 16, 2.2));
 }
 
 const tools = (items) => h("span", { class: "logos" }, [...new Set(items.map((it) => it.source))].slice(0, 4).map((t) => h("span", {}, logo(t, "s"))));

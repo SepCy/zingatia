@@ -39,6 +39,9 @@ const (
 	reloadEvery = 30 * time.Second
 )
 
+// zing watch starts the app with digestArg when the user clicks the notification of the digest.
+const digestArg = "--digest"
+
 var version = "dev"
 
 func main() {
@@ -46,14 +49,14 @@ func main() {
 		fmt.Println("zing-app " + version)
 		return
 	}
-	if err := run(context.Background(), slices.Contains(os.Args[1:], "--tray")); err != nil {
+	if err := run(context.Background(), slices.Contains(os.Args[1:], "--tray"), slices.Contains(os.Args[1:], digestArg)); err != nil {
 		slog.Error("zing-app stopped", "err", err)
 		tell(err)
 		os.Exit(1)
 	}
 }
 
-func run(ctx context.Context, trayOnly bool) error {
+func run(ctx context.Context, trayOnly, openDigest bool) error {
 	if err := checkLibraries(); err != nil {
 		return err
 	}
@@ -108,7 +111,8 @@ func run(ctx context.Context, trayOnly bool) error {
 	defer stop()
 
 	var window *application.WebviewWindow
-	desktop := application.New(application.Options{
+	var desktop *application.App
+	desktop = application.New(application.Options{
 		Assets: application.AssetOptions{Handler: application.BundledAssetFileServer(page)},
 		Linux: application.LinuxOptions{
 			ApplicationID:                 appID,
@@ -118,11 +122,16 @@ func run(ctx context.Context, trayOnly bool) error {
 		Name:     "Zingatia",
 		Services: []application.Service{application.NewService(app.New(st, options))},
 		SingleInstance: &application.SingleInstanceOptions{
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) { show(window) },
-			UniqueID:               appID,
+			OnSecondInstanceLaunch: func(second application.SecondInstanceData) {
+				show(window)
+				if slices.Contains(second.Args, digestArg) {
+					desktop.Event.Emit("show", "digest")
+				}
+			},
+			UniqueID: appID,
 		},
 	})
-	window = mainWindow(desktop, trayOnly)
+	window = mainWindow(desktop, trayOnly, openDigest)
 	popup := popupWindow(desktop)
 	tray := addTray(desktop, window, popup)
 	desktop.Event.On("show-window", func(e *application.CustomEvent) {
@@ -164,7 +173,12 @@ func sources() []string {
 	return ids
 }
 
-func mainWindow(desktop *application.App, hidden bool) *application.WebviewWindow {
+func mainWindow(desktop *application.App, hidden, openDigest bool) *application.WebviewWindow {
+	// The page is not ready for an event yet, so it reads the digest from its address.
+	url := "/"
+	if openDigest {
+		url = "/#digest"
+	}
 	window := desktop.Window.NewWithOptions(application.WebviewWindowOptions{
 		BackgroundColour: application.NewRGB(15, 23, 41),
 		Height:           860,
@@ -173,7 +187,7 @@ func mainWindow(desktop *application.App, hidden bool) *application.WebviewWindo
 		MinWidth:         480,
 		Name:             "main",
 		Title:            "Zingatia",
-		URL:              "/",
+		URL:              url,
 		Width:            1360,
 	})
 	// The close button hides the window, so the program and its icon stay.

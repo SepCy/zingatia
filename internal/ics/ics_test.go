@@ -140,3 +140,83 @@ func FuzzRead(f *testing.F) {
 		}
 	})
 }
+
+// A file of another person can ask for much work with few bytes.
+func TestReadHasALimitOfWork(t *testing.T) {
+	from := time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)
+	many := func(n int, one func(int) string) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString(one(i))
+		}
+		return b.String()
+	}
+	daily := func(rule string) string {
+		return many(2000, func(i int) string {
+			return "BEGIN:VEVENT\nUID:" + strconv.Itoa(i) + "\nDTSTART:19200101T090000Z\n" + rule + "\nEND:VEVENT\n"
+		})
+	}
+	shifts := "BEGIN:VTIMEZONE\nTZID:Odd\n" + many(2000, func(int) string {
+		return "BEGIN:STANDARD\nDTSTART:19200101T030000\nTZOFFSETTO:+0100\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10\nEND:STANDARD\n"
+	}) + "END:VTIMEZONE\n"
+	for name, tt := range map[string]struct {
+		text    string
+		wantErr bool
+	}{
+		"a count that is long over": {daily("RRULE:FREQ=DAILY;COUNT=40000"), true},
+		"an old series":             {daily("RRULE:FREQ=DAILY;UNTIL=19300101T000000Z"), false},
+		"changes of one meeting": {many(20000, func(i int) string {
+			return "BEGIN:VEVENT\nUID:a\nDTSTART:20200101T090000Z\nRECURRENCE-ID:20200101T090000Z\nEND:VEVENT\n"
+		}), false},
+		"days without a meeting": {event1("DTSTART:19200101T090000Z\nRRULE:FREQ=DAILY\nEXDATE:" + strings.Repeat("20270112T090000Z,", 50000) + "20270112T090000Z"), false},
+		"shifts of a zone":       {shifts + event1("DTSTART;TZID=Odd:19200101T090000\nRRULE:FREQ=DAILY"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			began := time.Now()
+			_, err := Read(file(tt.text), from, from.AddDate(0, 0, 92), time.UTC)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("Read gives the error %v", err)
+			}
+			if took := time.Since(began); took > 5*time.Second {
+				t.Errorf("Read took %s", took)
+			}
+		})
+	}
+}
+
+func TestReadCutsALongTitle(t *testing.T) {
+	from := time.Date(2027, 1, 11, 0, 0, 0, 0, time.UTC)
+	text := file("BEGIN:VEVENT\nUID:a\nSUMMARY:" + strings.Repeat("é", 5000) + "\nDTSTART:20270112T090000Z\nEND:VEVENT")
+	c, err := Read(text, from, from.AddDate(0, 0, 7), time.UTC)
+	if err != nil || len(c.Meetings) != 1 || c.Meetings[0].Title != strings.Repeat("é", 200) {
+		t.Errorf("Read = %d meetings, %v", len(c.Meetings), err)
+	}
+}
+
+// walls does not look at the periods before a time, and this must not change the times after it.
+func TestWallsSkipsOldPeriods(t *testing.T) {
+	start := time.Date(2019, 1, 31, 9, 30, 0, 0, time.UTC)
+	limit := time.Date(2027, 4, 1, 0, 0, 0, 0, time.UTC)
+	for _, text := range []string{
+		"FREQ=DAILY", "FREQ=DAILY;INTERVAL=3", "FREQ=DAILY;BYDAY=MO,WE", "FREQ=DAILY;COUNT=2950", "FREQ=WEEKLY", "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU,SU;WKST=SU",
+		"FREQ=WEEKLY;INTERVAL=5;BYDAY=MO", "FREQ=MONTHLY", "FREQ=MONTHLY;INTERVAL=5;BYDAY=-1FR", "FREQ=MONTHLY;BYMONTHDAY=1,-1", "FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1",
+		"FREQ=YEARLY", "FREQ=YEARLY;INTERVAL=2;BYMONTH=3;BYDAY=2MO",
+	} {
+		r, err := readRule(text, start)
+		if err != nil {
+			t.Fatal(text, err)
+		}
+		left := work(maxWork)
+		all, err := r.walls(start, start, limit, &left)
+		if err != nil || len(all) == 0 {
+			t.Fatalf("%s: %d times, %v", text, len(all), err)
+		}
+		for from := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC); from.Before(limit); from = from.AddDate(0, 0, 1) {
+			got, err := r.walls(start, from, limit, &left)
+			want := slices.DeleteFunc(slices.Clone(all), func(at time.Time) bool { return at.Before(from) })
+			if err != nil || !slices.Equal(got, want) {
+				t.Fatalf("%s from %s: %v, %v, want %v", text, from, got, err, want)
+			}
+		}
+	}
+}

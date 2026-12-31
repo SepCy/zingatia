@@ -25,6 +25,8 @@ if (params.has("group")) all.push(chat("telegram:9", "telegram", "Telegram", "fo
 	{ at: "12:19", mention: true, name: "Nils", text: "The seeds are here.\nWhat we plant first:\n- The beans: only the poles are missing.\n- The herbs: " + long + ".\n1. <b>First</b>\nIs this the right order?", topic: "Garden plans" },
 ], place: null }));
 let items = params.has("empty") || params.has("setup") ? [] : all;
+const digest = params.has("digest") ? { at: "12:00", groups: [{ keys: ["github:30", "github:7"], name: "GitHub acme/site" }, { keys: ["slack:9", "gone:1"], name: "Slack " + long }], id: "2027-01-13T12:00:04Z", new: true } : { at: "", groups: [], id: "", new: false };
+if (params.has("digest")) all.push(chat("slack:9", "slack", "Slack", "fyi", "Nils", "The kitchen is closed on Friday."));
 let focus = "", last = [];
 export const calls = [];
 globalThis.calls = calls;
@@ -194,6 +196,7 @@ export const go = {
 	undoChoice: save("undoChoice", () => {
 		if (before) return void ([items, before] = [before, null]); settings.hours = calendar.hours = usual; items = items.map((it) => (it.key === "gmail:7" ? { ...it, lane: it.lane === "fyi" ? "for_you" : "fyi" } : it)); }),
 	work: save("work"),
+	digestOpened: run("digestOpened", () => { digest.new = false; }),
 	done: run("done", (key) => `Done: ${take(key)}.`),
 	focus: run("focus", (on) => { focus = on ? "11:44" : ""; }),
 	later: run("later", (key, at) => {
@@ -203,7 +206,7 @@ export const go = {
 	open: run("open", (key) => { if (key === "sentry:1" && params.has("fail")) throw new Error("zing found no program that opens a browser."); }),
 	seen: run("seen"),
 	state: async () => ({
-		checked: params.has("empty") ? "" : "1 min", date: "Monday 28 December", failing: params.has("fail") ? ["Slack"] : [], focus, items,
+		checked: params.has("empty") ? "" : "1 min", date: "Monday 28 December", digest: structuredClone(digest), failing: params.has("fail") ? ["Slack"] : [], focus, items,
 		later: [{ at: "", id: "soon", name: "In 2 hours", text: "" }, { at: "2027-01-14T09:00", id: "tomorrow", name: "Tomorrow", text: "Thursday, 09:00" }, { at: "2027-01-18T09:00", id: "week", name: "Next week", text: "Monday, 09:00" }], queue: items.filter((it) => it.lane !== "fyi").map((it) => it.key), stale: false, today: "2027-01-13", waiting: params.has("waits") ? ["Telegram"] : [],
 	}),
 	undo: run("undo", () => { items = last; return "It is back in your list."; }),

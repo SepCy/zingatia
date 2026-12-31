@@ -70,6 +70,15 @@ func (a *App) Done(ctx context.Context, key string) (string, error) {
 	return fmt.Sprintf("Done: %s.", heading(it)), nil
 }
 
+// DigestOpened records that the user saw the digest with this id. The line on the dashboard then goes away.
+func (a *App) DigestOpened(ctx context.Context, id string) error {
+	at, err := time.Parse(time.RFC3339Nano, id)
+	if err != nil {
+		return fmt.Errorf("the digest %q is not known", clean.Line(id))
+	}
+	return a.st.OpenDigest(ctx, at)
+}
+
 // DropNote removes the note of an agent. With false, the note comes back.
 func (a *App) DropNote(ctx context.Context, id int64, drop bool) error {
 	return a.st.RemoveNote(ctx, id, drop)
@@ -145,7 +154,13 @@ func (a *App) State(ctx context.Context) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	return view(items, chosen, notes, focus, polled, failing, answers, a.now()), nil
+	last, err := a.st.LastDigest(ctx)
+	if err != nil {
+		return State{}, err
+	}
+	s := view(items, chosen, notes, focus, polled, failing, answers, a.now())
+	s.Digest = showDigest(last, items, a.now())
+	return s, nil
 }
 
 // Undo reverses the last action of any Zingatia program, so its answer names the item.

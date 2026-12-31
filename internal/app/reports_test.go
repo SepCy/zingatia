@@ -66,7 +66,7 @@ func TestImportCalendar(t *testing.T) {
 		return "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:a\nSUMMARY:Team \x1b[2Jcall\nDTSTART:20270112T" + hour + "0000\nDURATION:PT5M\nRRULE:FREQ=WEEKLY;COUNT=2\nEND:VEVENT\n" +
 			"BEGIN:VEVENT\nUID:b\nDTSTART:20270112T233000\nDURATION:PT3H\nEND:VEVENT\nBEGIN:VEVENT\nUID:c\nDTSTART;VALUE=DATE:20270112\nEND:VEVENT\nEND:VCALENDAR"
 	}
-	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}, nil))
 	told, err := a.ImportCalendar(ctx, file("10"))
 	if want := "Your calendar has 3 meetings from this file, for the next 3 months. Zingatia left out 1 event without a time."; err != nil || told != want {
 		t.Fatalf("ImportCalendar = %q, %v", told, err)

@@ -11,11 +11,12 @@ import { fresh, setup } from "./setup.js";
 import { text } from "./text.js";
 import { act, applyTheme, brand, draw, go, h, icon, isLight, labelOf, quiet, showSender, toggleTheme } from "./ui.js";
 
-const ui = { cell: "", chosen: "", day: 0, draft: null, drag: null, lane: "all", note: null, opened: "", panel: false, page: "dashboard", project: 0, projects: false, query: "", selected: "", setup: null, tool: "", view: "week", week: "" };
+const ui = { cell: "", chosen: "", day: 0, draft: null, drag: null, lane: "all", list: false, note: null, opened: "", panel: false, page: "dashboard", project: 0, projects: false, query: "", selected: "", setup: null, tool: "", view: "week", week: "" };
 // all is what Go gives. state is the part of the project that the user selected.
 let all;
 let state;
 let shown = "";
+let openedDigest = "";
 
 const menu = h("nav", { "aria-label": "Zingatia", class: "menu" });
 const bar = h("div", { class: "grow" });
@@ -43,10 +44,18 @@ const on = {
 		redraw: render,
 		showSender: () => sender(key, showSender),
 	}),
+	// The notification of the digest is about all projects.
+	digest: () => {
+		ui.project = 0;
+		on.lane("fyi");
+		page.querySelector(".rows")?.scrollTo(0, 0);
+	},
 	lane: (lane) => {
 		clearSearch();
-		put({ lane, note: null, page: "inbox", selected: "", tool: "" });
+		put({ lane, list: lane === "fyi", note: null, page: "inbox", selected: "", tool: "" });
 	},
+	// A narrow window has room for the list or for one item. A wide one shows both.
+	list: () => put({ list: true }),
 	select: (key) => {
 		const it = all.items.find((o) => o.key === key);
 		if (ui.project && it?.project !== ui.project) ui.project = 0;
@@ -55,7 +64,7 @@ const on = {
 			clearSearch();
 			Object.assign(ui, { lane: it?.lane === "fyi" ? "fyi" : "all", tool: "" });
 		}
-		put({ note: null, page: "inbox", selected: key });
+		put({ list: false, note: null, page: "inbox", selected: key });
 	},
 	tool: (tool) => put({ selected: "", tool: ui.tool === tool ? "" : tool }),
 	undo: async () => {
@@ -241,8 +250,8 @@ window.addEventListener("focus", see);
 onChange(() => load());
 // A login, the background program and the first poll change without a write in the store.
 setInterval(() => ui.setup && load(), 1000);
-onShow((key) => (key ? load().then(() => on.select(key)) : load()));
-load();
+onShow((key) => load().then(() => key === "digest" ? on.digest() : key && on.select(key)));
+load().then(() => all && location.hash === "#digest" && on.digest());
 
 // load asks Go for the items, and draws only when something changed, so a click never lands on a new element.
 async function load(always) {
@@ -381,6 +390,10 @@ function see() {
 	if (ui.setup || ui.page !== "inbox" || !document.hasFocus()) return;
 	if (ui.selected && ui.selected !== shown) go.seen(ui.selected).catch(() => {});
 	shown = ui.selected;
+	if (ui.lane === "fyi" && !ui.query && state.digest.new && state.digest.id !== openedDigest) {
+		openedDigest = state.digest.id;
+		go.digestOpened(openedDigest).then(() => load(), () => {});
+	}
 }
 
 function checked() {

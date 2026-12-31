@@ -8,8 +8,14 @@ import (
 	"time"
 )
 
-// A file of another person can ask for a rule that never ends. No real series has more periods than this.
-const maxPeriods = 40_000
+const (
+	// Each day of the week, for each week of the month from both ends.
+	maxDays = 7 * 11
+	// Each day of the month, from both ends.
+	maxMonthDays = 2 * 31
+	// A file of another person can ask for a rule that never ends. No real series has more periods than this.
+	maxPeriods = 40_000
+)
 
 var errRule = errors.New("the file uses a repetition that Zingatia cannot read")
 
@@ -81,6 +87,9 @@ func readRule(text string, start time.Time) (rule, error) {
 			return r, errRule
 		}
 	}
+	if len(r.days) > maxDays || len(r.monthDays) > maxMonthDays {
+		return r, errRule
+	}
 	switch r.period {
 	case "DAILY":
 		if len(r.monthDays) > 0 || r.month != 0 || r.position != 0 {
@@ -107,11 +116,16 @@ func readRule(text string, start time.Time) (rule, error) {
 	return r, nil
 }
 
-// walls gives the clock times of the series up to a limit. The first one is the start of the event.
-func (r rule) walls(start, limit time.Time) ([]time.Time, error) {
+// walls gives the clock times of the series between two times. The first one of the series is the start of the event.
+func (r rule) walls(start, from, limit time.Time, left *work) ([]time.Time, error) {
 	var out []time.Time
+	count := 0
+	skipped := r.before(start, from)
 	for n := range maxPeriods {
-		found, begin := r.in(start, n)
+		if err := left.use(r.length()); err != nil {
+			return nil, err
+		}
+		found, begin := r.in(start, skipped+n)
 		if begin.After(limit) {
 			return out, nil
 		}
@@ -119,16 +133,46 @@ func (r rule) walls(start, limit time.Time) ([]time.Time, error) {
 			if at.Before(start) {
 				continue
 			}
-			if r.count > 0 && len(out) == r.count {
+			if r.count > 0 && count == r.count || at.After(limit) {
 				return out, nil
 			}
-			if at.After(limit) {
-				return out, nil
+			count++
+			if !at.Before(from) {
+				out = append(out, at)
 			}
-			out = append(out, at)
 		}
 	}
 	return nil, errRule
+}
+
+// before gives the number of periods that end before a time. A rule with a count must count from its start.
+func (r rule) before(start, from time.Time) int {
+	if r.count > 0 || !from.After(start) {
+		return 0
+	}
+	n := 0
+	switch r.period {
+	case "DAILY":
+		n = int(from.Sub(start) / (24 * time.Hour))
+	case "MONTHLY":
+		n = (from.Year()-start.Year())*12 + int(from.Month()-start.Month())
+	case "WEEKLY":
+		n = int(from.Sub(start) / (7 * 24 * time.Hour))
+	case "YEARLY":
+		n = from.Year() - start.Year()
+	}
+	return max(n/r.every-1, 0)
+}
+
+// length is the number of days in one period that in looks at.
+func (r rule) length() int {
+	switch r.period {
+	case "DAILY":
+		return 1
+	case "WEEKLY":
+		return 7
+	}
+	return 31
 }
 
 // in gives the times in one period of the series, and the begin of the period.

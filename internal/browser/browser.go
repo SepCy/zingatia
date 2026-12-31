@@ -18,6 +18,14 @@ func Open(ctx context.Context, url string) error {
 	return open(ctx, url, openers[runtime.GOOS], exec.LookPath, start)
 }
 
+// Start runs a program that keeps running after zing stops.
+func Start(path string, args ...string) error {
+	if err := start(exec.Command(path, args...)); err != nil {
+		return fmt.Errorf("zing cannot start %s: %w", path, err)
+	}
+	return nil
+}
+
 func open(ctx context.Context, url string, programs []string, lookPath func(string) (string, error), run func(*exec.Cmd) error) error {
 	if err := ctx.Err(); err != nil {
 		return err

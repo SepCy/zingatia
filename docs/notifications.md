@@ -80,6 +80,8 @@ At 12:00 and 17:00, one notification gives the items for information that are ne
 digest. It waits when you are away. It shows nothing when nothing is new. Press `a` in `zing ui` to
 read the items. Press `b` to change the times or to turn the digest off.
 
+With [the desktop app](desktop.md) on Linux, click the notification to read the digest in the app.
+
 ## The settings file
 
 The `b` screen writes these settings. You can also change them by hand.

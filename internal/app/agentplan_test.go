@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +14,7 @@ import (
 func TestAnAgentAddsATask(t *testing.T) {
 	ctx, a := context.Background(), planned(t)
 	agent := agentOf(a)
-	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}, nil))
 	for _, tt := range []struct {
 		name string
 		task NewTask
@@ -59,7 +60,7 @@ func TestAnAgentPlansAnItem(t *testing.T) {
 func TestAnAgentChangesATask(t *testing.T) {
 	ctx, a := context.Background(), planned(t)
 	agent := agentOf(a)
-	must(t, a.SetGoals(ctx, []Goal{{Name: "Export"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Name: "Export"}}, nil))
 	if _, err := a.AddTask(ctx, NewTask{Minutes: 60, Start: "2027-01-11T10:00", Title: "Write"}); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +165,7 @@ func TestAnAgentAndAFullCalendar(t *testing.T) {
 func TestAnAgentFinishesAndTakesOut(t *testing.T) {
 	ctx, a := context.Background(), planned(t)
 	agent := agentOf(a)
-	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}, nil))
 	if _, err := a.PlanItem(ctx, "slack:1", "2027-01-12T09:00", 30); err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +222,7 @@ func TestAnAgentSkipsAnItem(t *testing.T) {
 func TestAnAgentAddsAndChangesAGoal(t *testing.T) {
 	ctx, a := context.Background(), planned(t)
 	agent := agentOf(a)
-	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}, {Name: "Desk"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}, {Name: "Desk"}}, nil))
 	before, err := a.st.Plan(ctx)
 	must(t, err)
 	c, err := agent.AddGoal(ctx, " Release\n0.1.0 ", 3)
@@ -263,7 +264,7 @@ func TestAnAgentAddsAndChangesAGoal(t *testing.T) {
 func TestAnAgentUndoesItsChange(t *testing.T) {
 	ctx, a := context.Background(), planned(t)
 	agent := agentOf(a)
-	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}, nil))
 	if _, err := a.AddTask(ctx, NewTask{Minutes: 60, Start: "2027-01-13T09:00", Title: "Write"}); err != nil {
 		t.Fatal(err)
 	}
@@ -361,5 +362,25 @@ func unchanged(t *testing.T, a *App, name, want string, run func() error) {
 	must(t, err)
 	if !reflect.DeepEqual(before, after) {
 		t.Errorf("%s changed the plan: %+v, want %+v", name, after, before)
+	}
+}
+
+// The window with the goals shows the plan of the moment when it opened.
+func TestSavingGoalsKeepsAGoalThatAnAgentAdded(t *testing.T) {
+	ctx := context.Background()
+	a := planned(t)
+	agent := agentOf(a)
+	must(t, a.SetGoals(ctx, []Goal{{Name: "Export"}, {Name: "Desk"}}, nil))
+	window := calendar(t, a).Goals
+	if _, err := agent.AddGoal(ctx, "Release", 0); err != nil {
+		t.Fatal(err)
+	}
+	must(t, a.SetGoals(ctx, window[:1], []int64{window[0].ID, window[1].ID}))
+	var names []string
+	for _, g := range calendar(t, a).Goals {
+		names = append(names, g.Name)
+	}
+	if !slices.Equal(names, []string{"Export", "Release"}) {
+		t.Errorf("goals = %v, want Export and Release", names)
 	}
 }

@@ -195,7 +195,7 @@ func TestAnAgentPutsATaskInAProject(t *testing.T) {
 	agent := agentOf(a)
 	must(t, a.AddProject(ctx, "Shop"))
 	must(t, a.AddProject(ctx, "Api"))
-	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export", Project: 1}}))
+	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export", Project: 1}}, nil))
 	if _, err := a.AddTask(ctx, NewTask{Goal: 1, Minutes: 60, Start: "2027-01-13T09:00", Title: "Write"}); err != nil {
 		t.Fatal(err)
 	}

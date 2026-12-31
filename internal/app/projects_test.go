@@ -28,7 +28,7 @@ func TestProjectOfATask(t *testing.T) {
 		t.Helper()
 		return find(calendar(t, a), title).Project
 	}
-	must(t, a.SetGoals(ctx, []Goal{{Name: "Export", Project: shop.ID}, {Name: "Read"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Name: "Export", Project: shop.ID}, {Name: "Read"}}, nil))
 	add(NewTask{Minutes: 60, Project: api.ID, Start: "free", Title: "Own"})
 	add(NewTask{Goal: 1, Minutes: 60, Project: api.ID, Start: "free", Title: "Goal"})
 	add(NewTask{Goal: 2, Minutes: 60, Project: api.ID, Start: "free", Title: "Free goal"})

@@ -285,9 +285,11 @@ func (a *App) PlanTask(ctx context.Context, id int64) (string, error) {
 	})
 }
 
-func (a *App) SetGoals(ctx context.Context, goals []Goal) error {
+// SetGoals saves the goals of the window. Seen has the numbers of the goals that the window had when it opened: an agent
+// can add a goal after that, and the user did not remove a goal that the window never showed.
+func (a *App) SetGoals(ctx context.Context, goals []Goal, seen []int64) error {
 	return a.st.EditPlan(ctx, func(p *plan.Plan) error {
-		var out []plan.Goal
+		out := slices.DeleteFunc(p.GoalsOf(p.Hours.Week(a.now())), func(g plan.Goal) bool { return slices.Contains(seen, g.ID) })
 		for _, g := range goals {
 			out = append(out, plan.Goal{Blocks: g.Blocks, ID: g.ID, Name: strings.TrimSpace(clean.Line(g.Name)), Project: g.Project})
 		}

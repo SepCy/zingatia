@@ -279,7 +279,7 @@ const checks = {
 		await click("goal-0-0");
 		await click("goal-1-2");
 		await click("save-goals");
-		ok("save: " + last(), last() === 'setGoals [{"blocks":0,"id":0,"name":"Finish the order export","project":1},{"blocks":2,"id":0,"name":"New price page","project":2}]' && !document.querySelector("dialog"));
+		ok("save: " + last(), last() === 'setGoals [{"blocks":0,"id":0,"name":"Finish the order export","project":1},{"blocks":2,"id":0,"name":"New price page","project":2}] []' && !document.querySelector("dialog"));
 		await click("no-goals");
 		ok("not now", !has("A new week. What do you want to finish?"));
 		await click("goals");
@@ -397,7 +397,8 @@ const checks = {
 		ok("two goals in one project", document.querySelector('.aims[aria-label="Shop"]').querySelectorAll(".entry").length === 2);
 		ok("a goal of a project that is gone", document.querySelector('.aims[aria-label="Not in a project"]').textContent.includes("Clean the desk"));
 		await click("save-goals");
-		const saved = JSON.parse(last().slice(9));
+		const [saved, seen] = JSON.parse(`[${last().slice(9).replace("] [", "],[")}]`);
+		ok("the goals that the window had: " + seen, seen.join() === "1,2,3");
 		ok("save: " + last(), saved.map((g) => `${g.name} ${g.project}`).join() === "Finish the order export 1,New price page 0,Clean the desk 0,Faster checkout 1,Not added yet 2,Not added too 0");
 		await click("goals");
 		await click("goal-projects");
@@ -710,6 +711,39 @@ const checks = {
 		ok("client", calls.includes('client {"name":"Rosa Lim","source":"telegram"} true') && document.querySelector(".tag"));
 		await click("sender-fyi");
 		ok("level in the inbox", calls.includes('person {"name":"Rosa Lim","source":"telegram"} fyi'));
+	},
+	async digest() {
+		document.hasFocus = () => true;
+		ok("the line counts the items that are left", get("digest").textContent.includes("Digest, 12:00: 3 new for information"));
+		ok("it is no work", get("inbox").querySelector(".count").textContent === "5" && !calls.some((c) => c.startsWith("digestOpened")));
+		await click("digest");
+		const names = [...document.querySelectorAll(".line b")].map((b) => b.textContent);
+		ok("the digest comes first: " + names.slice(0, 4), names.slice(0, 4).join() === "Release 30,Release 7,Nils,Release 0" && names.length === 41 && has("New in the digest, 12:00"));
+		ok("opened one time", calls.filter((c) => c === "digestOpened 2027-01-13T12:00:04Z").length === 1);
+		if (innerWidth < 760) {
+			await click("i-github:7");
+			ok("one item", !has("New in the digest, 12:00") && has("Release 7"));
+			await click("to-list");
+			ok("back to the list", has("New in the digest, 12:00"));
+			await key(document.body, "ArrowUp");
+		}
+		await key(document.body, "ArrowDown");
+		await key(document.body, "ArrowDown");
+		ok("the keys follow the list", document.querySelector(".line[aria-pressed=true] b").textContent === "Nils");
+		await click("dashboard");
+		await wait();
+		ok("the line is gone", !get("digest"));
+		showItem("digest");
+		await wait();
+		ok("the notification opens it", get("lane-fyi").getAttribute("aria-pressed") === "true" && has("New in the digest, 12:00"));
+		document.querySelector(".rows").scrollTo(0, 900);
+		showItem("digest");
+		await wait();
+		ok("back to the top", document.querySelector(".rows").scrollTop === 0);
+	},
+	async digeststart() {
+		await wait(200);
+		ok("the app starts with the digest", has("New in the digest, 12:00") && get("lane-fyi").getAttribute("aria-pressed") === "true");
 	},
 	async idle() {
 		ok("says that nothing runs", has("Zingatia does not run in the background"));

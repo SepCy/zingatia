@@ -617,6 +617,61 @@ func always(s breaks.Settings) func() (breaks.Settings, error) {
 	return func() (breaks.Settings, error) { return s, nil }
 }
 
+func TestClickOnTheDigest(t *testing.T) {
+	ctx, dir := context.Background(), t.TempDir()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	for _, app := range []string{"", "/opt/zing-app"} {
+		dir := filepath.Join(dir, "x"+filepath.Base(app))
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var note notify.Note
+		var started []string
+		starts := 0
+		w := &watcher{
+			app: app,
+			dir: dir,
+			now: func() time.Time { return now },
+			send: func(_ context.Context, n notify.Note) (uint32, error) {
+				note = n
+				return 7, nil
+			},
+			sent:     map[uint32]core.Item{},
+			settings: always(chosen(t, "")),
+			st:       openStore(t, dir, item("gl:1", core.FYI)),
+			start: func(path string, args ...string) error {
+				started = append([]string{path}, args...)
+				starts++
+				return nil
+			},
+		}
+		if err := w.st.SetCursor(ctx, digestCursor, now.Add(-time.Hour).Format(time.RFC3339)); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.check(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if last, err := w.st.LastDigest(ctx); err != nil || !slices.Equal(last.Keys, []string{"gl:1"}) {
+			t.Errorf("app %q: LastDigest() = %+v, %v", app, last, err)
+		}
+		for range 2 {
+			if err := w.click(ctx, 7); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if starts > 1 {
+			t.Errorf("app %q: a double signal started the app %d times", app, starts)
+		}
+		var want []string
+		if app != "" {
+			want = []string{app, "--digest"}
+		}
+		if note.Open != (app != "") || !slices.Equal(started, want) {
+			t.Errorf("app %q: Open = %v, started %q, want %q", app, note.Open, started, want)
+		}
+	}
+}
+
 func TestDigestNote(t *testing.T) {
 	var items []core.Item
 	for i, c := range []string{"a", "b", "a", "c", "d", "e", "f", "f"} {

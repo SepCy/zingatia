@@ -33,6 +33,8 @@ Then start the app again. To remove this, run `sudo apparmor_parser -R /etc/appa
 
 - **Dashboard:** "Do this now" shows one item. Urgent items come first. Then the item that waits the longest comes first.
 - **Inbox:** all items, with people first. The arrow keys move in the list, and `/` goes to the search.
+- **Digest:** a line on the dashboard shows how many items are new for information. Click it, or click the notification of the digest. The Inbox then
+  shows these items first, by chat or project. The line goes away when you open the digest.
 - **Calendar:** your plan for the week. See [below](#plan-your-week).
 - **Reports:** what came in and what waits. See [below](#look-back-at-your-week).
 - **Rules:** select who can interrupt you. See [below](#select-who-can-interrupt-you).

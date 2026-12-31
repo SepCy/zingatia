@@ -1209,3 +1209,38 @@ gives the type `*App`. `Elem()` goes from the pointer to `App`, and `PkgPath()` 
 a text. The compiler does not read texts in JavaScript, so a new folder name broke the page and every other test passed.
 
 `MethodByName` finds only methods that start with a capital letter, on the type that you ask. The methods of `App` have a pointer receiver, so the test asks `*App`.
+
+## 130. One number that many calls change
+
+`Read` in `internal/ics/ics.go` has an amount of work for the full file: `left := work(maxWork)`. `work` is a type of our own that is an `int` inside, so it
+can have the method `use`. The receiver is a pointer (`w *work`), and `Read` gives the address `&left` to each event. So all events take from the same number.
+With `w work`, each call gets a copy, and the limit never comes.
+
+`*w -= work(n)` changes the number behind the pointer. `work(n)` is a conversion: Go does not mix `int` and `work` in one calculation without it.
+
+`errors.Is(err, errWork)` separates two kinds of error. A repetition that Zingatia cannot read leaves out one event. A file with too much work stops `Read`.
+
+`moments` is a `map[int64]bool` with the seconds of each time. Two values of `time.Time` can be the same moment in different zones, and `==` then says
+that they are different. `Unix()` gives the same number for both. A map also finds a time in one step, and a slice looks at each entry.
+
+## 131. A variable that a function uses before it has its value
+
+`run` in `cmd/zing-app/main.go` writes `var desktop *application.App` on one line and `desktop = application.New(...)` on the next. The function
+`OnSecondInstanceLaunch` is a part of the options of `New`, and it uses `desktop`. With `desktop := application.New(...)`, the name does not exist until the
+statement ends, so the compiler says "undefined: desktop".
+
+A function in Go keeps the variable and not a copy of its value. This is a closure. At the time of the second start, `desktop` has its value, so the function works.
+
+`ByPlace` in `internal/digest/digest.go` changes `groups[i].Items` and not `g.Items` of a loop, because `for _, g := range groups` gives a copy of each
+struct. A change of the copy is lost. The map `at` keeps the place of each name in the slice, because a map alone has no order.
+
+## 132. Two sources for one channel
+
+`Clicks` in `internal/notify/notify.go` starts two `gdbus` programs, and both send to the channel `ids`. The caller sees one channel. This is a fan-in.
+
+Only one goroutine can close a channel, and only after the last send: a send on a closed channel stops the program. So no reader closes `ids`. A third
+goroutine waits with `monitors.Wait()` until the two readers end, and then it closes the channel.
+
+`monitors.Go(f)` is new in Go 1.25. It does the three steps `Add(1)`, `go` and `defer Done()` of section 64 in one call.
+
+`readClicks` takes an `io.Reader` and a `chan<- uint32`. The arrow says that the function can only send to the channel. The compiler refuses a read or a mistake in the direction.

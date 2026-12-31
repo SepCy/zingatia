@@ -29,11 +29,17 @@ This file lists what changes for the user in each version. The versions follow
 - Reminders: `zing remind "Check the tax ID" tomorrow`. Zingatia tells you on that day. Your agent can save one too, and `c` starts an agent in its folder. Agents cannot read a reminder before that. See [reminders](docs/usage.md#reminders).
 - An item gives a notification again when "Later" or `zing snooze` ends, at your next break. Its age in the app starts again then.
 - "Focus for 1 h" in the app: only urgent items and reminders with an hour give a notification. The break and the digest wait until the end.
+- The digest opens in the app: click its notification, or the line on the dashboard. The new items come first in "For information", by chat or project.
+- In a narrow window of the app, "Back to the list" shows the list of the Inbox again.
 - A finished item comes back only when it becomes more important. Before, an unread mail also came back when it was 3 days old.
 - The app tells you which package to install when GTK or WebKitGTK is missing, and shows the reason when it cannot start.
 - The dashboard says when Zingatia does not run in the background, with a button to start it.
 - Before a new version changes the tables of the database, Zingatia copies the database to `zingatia.db.old`. See [install](docs/install.md#go-back-to-an-older-version).
 - An old version of Zingatia tells you when a newer version wrote the database, and changes nothing. Version 0.1.0 does not do this yet.
+- "Undo" in the calendar keeps a task done when you finished its item in the terminal. `zing undo` also opens a task that changed after you finished it.
+- A goal that your agent adds while the window with the goals is open stays when you save the window.
+- In GNOME, a click on a notification opens the item. Before, the click only closed the notification.
+- A calendar file with too many repetitions gives an error. Before, such a file could keep the app busy for a long time.
 
 ## 0.1.0 (2026-12-30)
 

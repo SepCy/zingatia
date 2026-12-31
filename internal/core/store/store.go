@@ -267,9 +267,28 @@ func (s *Store) List(ctx context.Context) ([]core.Item, error) {
 	return s.query(ctx, listSQL)
 }
 
-// MarkDigested records that the digest told the user about these items.
-func (s *Store) MarkDigested(ctx context.Context, items []core.Item) error {
-	return s.mark(ctx, digestedSQL, items)
+// MarkDigested records that the digest told the user about these items, and keeps their keys as the last digest.
+func (s *Store) MarkDigested(ctx context.Context, items []core.Item, at time.Time) error {
+	last := lastDigest{At: at}
+	for _, it := range items {
+		last.Keys = append(last.Keys, it.Key)
+	}
+	value, err := json.Marshal(last)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := markItems(ctx, tx, digestedSQL, items); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, setCursorSQL, lastDigestCursor, string(value)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // MarkSeen keeps the Changed time that the user saw, not the current time: a change that the next poll brings is still new.
@@ -335,8 +354,7 @@ func (s *Store) Replace(ctx context.Context, source string, items []core.Item) e
 }
 
 func (s *Store) SetCursor(ctx context.Context, source, value string) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO cursors (source, value) VALUES (?, ?)
-		ON CONFLICT (source) DO UPDATE SET value = excluded.value`, source, value)
+	_, err := s.db.ExecContext(ctx, setCursorSQL, source, value)
 	return err
 }
 
@@ -472,12 +490,19 @@ func (s *Store) mark(ctx context.Context, query string, items []core.Item) error
 		return err
 	}
 	defer tx.Rollback()
+	if err := markItems(ctx, tx, query, items); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func markItems(ctx context.Context, tx *sql.Tx, query string, items []core.Item) error {
 	for _, it := range items {
 		if _, err := tx.ExecContext(ctx, query, it.Key, formatTime(changed(it))); err != nil {
 			return fmt.Errorf("store: mark %s: %w", it.Key, err)
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 // The first run with the seen or the digested table fills it with every item, so the user does not get all the old items as new.
@@ -1029,8 +1054,18 @@ const choicesSQL = `
 INSERT INTO choices (before, id, value) VALUES ('{}', 1, ?)
 ON CONFLICT (id) DO UPDATE SET before = choices.value, value = excluded.value`
 
+const setCursorSQL = `
+INSERT INTO cursors (source, value) VALUES (?, ?)
+ON CONFLICT (source) DO UPDATE SET value = excluded.value`
+
 // focusCursor keeps the end of the focus in the cursors table, next to the time of the last digest.
 const focusCursor = "focus"
+
+// The last digest and the time of the digest that the user opened are cursors too, so an older version can still read the database.
+const (
+	lastDigestCursor   = "last-digest"
+	openedDigestCursor = "opened-digest"
+)
 
 const schema = `
 CREATE TABLE IF NOT EXISTS actions (

@@ -182,7 +182,7 @@ export function goalDialog(all, old, reload, saved) {
 				h("div", { class: "acts" }, h("button", { class: "act first", "data-id": "save-goals", onclick: async () => {
 					// A name that the user typed without Add is a goal too.
 					const goals = [...rows.map((g) => ({ ...g, project: own(g) })), ...groups.flatMap((p) => typed(p.id))];
-					note = await act(() => go.setGoals(goals));
+					note = await act(() => go.setGoals(goals, first.map((g) => g.id)));
 					if (note.wrong) return redraw();
 					close();
 					saved();

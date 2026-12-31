@@ -7,6 +7,13 @@ import (
 	"time"
 )
 
+const (
+	// A real zone changes its clock two times a year, and a file does not name more zones than there are.
+	maxShifts = 200
+	maxZones  = 1000
+	zoneWork  = 100
+)
+
 var errZone = errors.New("the file uses a time zone that it does not describe")
 
 // A zone turns a clock time into an exact time. A clock time is a time.Time in UTC that has only the numbers of the clock.
@@ -15,25 +22,29 @@ type zone func(wall time.Time) time.Time
 type zones struct {
 	described map[string]zone
 	local     *time.Location
+	// Named has the zones that the file used already. To load one reads a file. A nil location is not a known name.
+	named map[string]*time.Location
 }
 
 // A shift is one rule of a described zone: from this clock time in each year, the zone has this offset.
 type shift struct {
 	offset time.Duration
-	rule   string
-	start  time.Time
+	// rule is nil for a shift that happens one time.
+	rule  *rule
+	start time.Time
+	years map[int]time.Time
 }
 
 func newZones(parts [][]property, local *time.Location) zones {
-	z := zones{described: map[string]zone{}, local: local}
+	z := zones{described: map[string]zone{}, local: local, named: map[string]*time.Location{}}
 	for _, props := range parts {
-		id, shifts := "", []shift{}
+		id, shifts, rules := "", []shift{}, []string{}
 		for _, p := range props {
 			if p.name == "TZID" {
 				id = p.value
 			}
 			if p.name == "BEGIN" {
-				shifts = append(shifts, shift{})
+				shifts, rules = append(shifts, shift{years: map[int]time.Time{}}), append(rules, "")
 			}
 			if len(shifts) == 0 {
 				continue
@@ -43,12 +54,17 @@ func newZones(parts [][]property, local *time.Location) zones {
 			case "DTSTART":
 				s.start, _ = time.Parse(stampLayout, p.value)
 			case "RRULE":
-				s.rule = p.value
+				rules[len(rules)-1] = p.value
 			case "TZOFFSETTO":
 				s.offset = readOffset(p.value)
 			}
 		}
-		if id != "" && len(shifts) > 0 {
+		for i, text := range rules {
+			if r, err := readRule(text, shifts[i].start); text != "" && err == nil {
+				shifts[i].rule = &r
+			}
+		}
+		if id != "" && len(shifts) > 0 && len(shifts) <= maxShifts {
 			z.described[id] = describe(shifts)
 		}
 	}
@@ -73,8 +89,7 @@ func (z zones) read(p property) (time.Time, zone, error) {
 	case id == "":
 		return wall, inLocation(z.local), nil
 	}
-	// LoadLocation gives the zone of this computer for "Local", and a file must not select that.
-	if location, err := time.LoadLocation(id); err == nil && id != "Local" {
+	if location := z.find(id); location != nil {
 		return wall, inLocation(location), nil
 	}
 	// Outlook uses the names of Windows, such as "W. Europe Standard Time", and describes them in the file.
@@ -82,6 +97,19 @@ func (z zones) read(p property) (time.Time, zone, error) {
 		return wall, described, nil
 	}
 	return wall, nil, errZone
+}
+
+func (z zones) find(id string) *time.Location {
+	location, ok := z.named[id]
+	if ok || len(z.named) == maxZones {
+		return location
+	}
+	// LoadLocation gives the zone of this computer for "Local", and a file must not select that.
+	if found, err := time.LoadLocation(id); err == nil && id != "Local" {
+		location = found
+	}
+	z.named[id] = location
+	return location
 }
 
 func inLocation(l *time.Location) zone {
@@ -108,20 +136,25 @@ func describe(shifts []shift) zone {
 
 // in gives the clock time of the shift in a year. A shift without a rule happens one time.
 func (s shift) in(year int) time.Time {
-	if s.rule == "" || year < s.start.Year() {
+	if s.rule == nil || year < s.start.Year() {
 		return s.start
 	}
-	r, err := readRule(s.rule, s.start)
-	if err != nil {
-		return s.start
+	if at, ok := s.years[year]; ok {
+		return at
 	}
-	first := time.Date(year, s.start.Month(), 1, s.start.Hour(), s.start.Minute(), 0, 0, time.UTC)
+	s.years[year] = s.rule.inYear(s.start, year)
+	return s.years[year]
+}
+
+// inYear gives the first time of the rule in a year, or its start when that year has none.
+func (r rule) inYear(start time.Time, year int) time.Time {
+	first := time.Date(year, start.Month(), 1, start.Hour(), start.Minute(), 0, 0, time.UTC)
 	if r.month != 0 {
-		first = first.AddDate(0, int(r.month-s.start.Month()), 0)
+		first = first.AddDate(0, int(r.month-start.Month()), 0)
 	}
-	found := r.inMonth(first, s.start.Day())
+	found := r.inMonth(first, start.Day())
 	if len(found) == 0 || !r.until.IsZero() && found[0].After(r.until) {
-		return s.start
+		return start
 	}
 	return found[0]
 }

@@ -30,7 +30,7 @@ func TestCalendar(t *testing.T) {
 	if len(c.Blocks) != 2 || !c.Blocks[0].Suggested || !c.Blocks[0].Urgent || c.Blocks[0].From != 600 || c.Blocks[1].Title != "Answer Ana" || c.Blocks[1].To != 690 || len(c.NoTime) != 0 || !c.AskGoals {
 		t.Fatalf("calendar = %+v", c)
 	}
-	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Blocks: 1, Name: "Export"}}, nil))
 	if c = calendar(t, a); c.AskGoals || c.Goals[0].Name != "Export" || c.Blocks[0].Kind != "goal" || c.Blocks[0].From != 600 {
 		t.Errorf("with a goal: %+v", c)
 	}
@@ -108,7 +108,7 @@ func TestGoalsOfANewWeek(t *testing.T) {
 	if calendar(t, a).AskGoals {
 		t.Error("the question about goals comes again")
 	}
-	must(t, a.SetGoals(ctx, []Goal{{Name: "Export"}}))
+	must(t, a.SetGoals(ctx, []Goal{{Name: "Export"}}, nil))
 	a.now = func() time.Time { return time.Date(2027, 1, 18, 9, 0, 0, 0, time.Local) }
 	old, err := a.OldGoals(ctx)
 	if err != nil || len(old) != 1 || old[0].Name != "Export" || !calendar(t, a).AskGoals {

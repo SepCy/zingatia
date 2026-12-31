@@ -37,7 +37,7 @@ type planChange struct {
 
 // planUndo is the last change of the plan. Agent is empty for a change of the user.
 type planUndo struct {
-	// After has the rows as the agent left them, because Done in a terminal changes a task without EditPlan.
+	// After has the rows as the change left them, because Done in a terminal changes a task without EditPlan.
 	After  []planChange `json:"after,omitempty"`
 	Agent  string       `json:"agent,omitempty"`
 	Before []planChange `json:"before"`
@@ -90,17 +90,16 @@ func (s *Store) EditPlanAs(ctx context.Context, agent string, edit func(*plan.Pl
 		if err := writePlan(ctx, tx, changes); err != nil {
 			return err
 		}
-		if agent == "" {
-			return saveUndo(ctx, tx, undo)
-		}
-		if len(changes) == 0 {
-			return errSame
-		}
-		if undo.Item, err = finishItem(ctx, tx, changes); err != nil {
-			return err
-		}
-		if undo.Done, err = lastDone(ctx, tx, undo.Item); err != nil {
-			return err
+		if agent != "" {
+			if len(changes) == 0 {
+				return errSame
+			}
+			if undo.Item, err = finishItem(ctx, tx, changes); err != nil {
+				return err
+			}
+			if undo.Done, err = lastDone(ctx, tx, undo.Item); err != nil {
+				return err
+			}
 		}
 		// The database keeps no seconds, so the rows of after are not always the saved ones.
 		saved, err := readPlan(ctx, tx)
@@ -226,10 +225,52 @@ func reverse(ctx context.Context, tx *sql.Tx, last planUndo) error {
 			return err
 		}
 	}
-	if err := writePlan(ctx, tx, last.Before); err != nil {
+	now, err := readPlan(ctx, tx)
+	if err != nil {
 		return err
 	}
+	rows := last.restored(now)
+	if err := writePlan(ctx, tx, rows); err != nil {
+		return err
+	}
+	for _, c := range rows {
+		if c.Task == nil || c.Task.Item == "" {
+			continue
+		}
+		// The user can finish the item after the change that took its task out of the plan.
+		_, err := tx.ExecContext(ctx, `UPDATE tasks SET by_item = 1, done = ? WHERE id = ? AND done = '' AND item IN (SELECT key FROM items WHERE state = 'done')`,
+			formatWall(time.Now()), c.ID)
+		if err != nil {
+			return err
+		}
+	}
 	return saveUndo(ctx, tx, planUndo{})
+}
+
+// restored gives the rows before the change. Done stays as it is now when the change did not touch it: the user can
+// finish an item, or open it again, in a terminal after the change.
+func (u planUndo) restored(now plan.Plan) []planChange {
+	after := map[int64]plan.Task{}
+	for _, c := range u.After {
+		if c.Task != nil {
+			after[c.ID] = *c.Task
+		}
+	}
+	rows := slices.Clone(u.Before)
+	for i, c := range rows {
+		if c.Task == nil {
+			continue
+		}
+		left, ok := after[c.ID]
+		current := now.Find(c.ID)
+		if !ok || current == nil || formatWall(left.Done) != formatWall(c.Task.Done) {
+			continue
+		}
+		t := *c.Task
+		t.Done = current.Done
+		rows[i].Task = &t
+	}
+	return rows
 }
 
 // stands tells if the user changed nothing of this change since then. An item can come back, and then the user finishes it again.
@@ -348,7 +389,7 @@ func writePlan(ctx context.Context, tx *sql.Tx, changes []planChange) error {
 				c.Goal.Blocks, c.ID, c.Goal.Name, c.Goal.Project, c.Goal.Week.Format(dayLayout))
 		case c.Task != nil:
 			t := c.Task
-			_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO tasks (done, goal, id, item, kind, minutes, project, start, title, uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			_, err = tx.ExecContext(ctx, saveTaskSQL,
 				formatWall(t.Done), t.Goal, c.ID, t.Item, string(t.Kind), t.Minutes, t.Project, formatWall(t.Start), t.Title, t.UID)
 		case c.Skipped != "":
 			_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO skipped (day, item) VALUES (?, ?)`, c.Skipped, c.Item)
@@ -429,6 +470,14 @@ func parseWall(layout, text string) time.Time {
 	t, _ := time.ParseInLocation(layout, text, time.Local)
 	return t
 }
+
+// A new time of done has a different reason, so by_item no longer counts.
+const saveTaskSQL = `
+INSERT INTO tasks (done, goal, id, item, kind, minutes, project, start, title, uid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (id) DO UPDATE SET
+	by_item = CASE done WHEN excluded.done THEN by_item ELSE 0 END,
+	done = excluded.done, goal = excluded.goal, item = excluded.item, kind = excluded.kind, minutes = excluded.minutes,
+	project = excluded.project, start = excluded.start, title = excluded.title, uid = excluded.uid`
 
 // by_item marks the tasks that ended because the user finished the item, so undo opens only those.
 const planSchema = `

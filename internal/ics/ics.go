@@ -12,9 +12,18 @@ import (
 const (
 	stampLayout = "20060102T150405"
 	dateLayout  = "20060102"
+	// Longer meetings and titles are not from a person.
+	maxMinutes = 10 * 366 * 24 * 60
+	maxTitle   = 200
+	maxUID     = 1000
+	// Some thousand real series need much less than this. It takes about one second.
+	maxWork = 10_000_000
 )
 
-var errFile = errors.New("This is not a calendar file. Export a file with the end .ics from your calendar.")
+var (
+	errFile = errors.New("This is not a calendar file. Export a file with the end .ics from your calendar.")
+	errWork = errors.New("This calendar file has too many repetitions. Export a smaller calendar.")
+)
 
 type Meeting struct {
 	Minutes int
@@ -43,7 +52,7 @@ type property struct {
 type event struct {
 	allDay    bool
 	cancelled bool
-	excluded  []time.Time
+	excluded  moments
 	minutes   int
 	// original is the time that a changed meeting of a series had before the change.
 	original time.Time
@@ -53,6 +62,12 @@ type event struct {
 	wall     time.Time
 	zone     zone
 }
+
+// Moments are exact times, in seconds. Two times of different zones can be the same moment.
+type moments map[int64]bool
+
+// Work is what Read can still do. One file can ask for much work with few bytes, so all events use the same amount.
+type work int
 
 // Read gives the meetings between two times, also one that started before and still runs. Local is the zone for a time without a zone.
 func Read(text string, from, until time.Time, local *time.Location) (Calendar, error) {
@@ -64,9 +79,12 @@ func Read(text string, from, until time.Time, local *time.Location) (Calendar, e
 	var events []event
 	parts := components(text)
 	zones := newZones(parts["VTIMEZONE"], local)
+	left := work(maxWork)
+	known := map[string]bool{}
 	for _, props := range parts["VEVENT"] {
 		e, err := readEvent(props, zones)
-		if e.uid != "" && !slices.Contains(c.UIDs, e.uid) {
+		if e.uid != "" && !known[e.uid] {
+			known[e.uid] = true
 			c.UIDs = append(c.UIDs, e.uid)
 		}
 		switch {
@@ -78,28 +96,31 @@ func Read(text string, from, until time.Time, local *time.Location) (Calendar, e
 			events = append(events, e)
 		}
 	}
-	changed := map[string][]time.Time{}
+	changed := map[string]moments{}
 	for _, e := range events {
 		if !e.original.IsZero() {
-			changed[e.uid] = append(changed[e.uid], e.original)
+			if changed[e.uid] == nil {
+				changed[e.uid] = moments{}
+			}
+			changed[e.uid][e.original.Unix()] = true
 		}
 	}
 	for _, e := range events {
 		if e.cancelled {
 			continue
 		}
-		skip := e.excluded
-		if e.original.IsZero() {
-			skip = append(slices.Clone(skip), changed[e.uid]...)
+		starts, err := e.starts(from, until, &left)
+		if errors.Is(err, errWork) {
+			return Calendar{}, err
 		}
-		starts, err := e.starts(until)
 		if err != nil {
 			c.Unknown++
 			continue
 		}
 		for _, start := range starts {
 			ended := start.Before(from) && !start.Add(time.Duration(e.minutes)*time.Minute).After(from)
-			if ended || !start.Before(until) || slices.ContainsFunc(skip, start.Equal) {
+			moved := e.original.IsZero() && changed[e.uid][start.Unix()]
+			if ended || !start.Before(until) || moved || e.excluded[start.Unix()] {
 				continue
 			}
 			c.Meetings = append(c.Meetings, Meeting{Minutes: e.minutes, Start: start.In(local), Title: e.title, UID: e.uid})
@@ -109,8 +130,8 @@ func Read(text string, from, until time.Time, local *time.Location) (Calendar, e
 	return c, nil
 }
 
-// starts gives the times of all repetitions before until.
-func (e event) starts(until time.Time) ([]time.Time, error) {
+// starts gives the times of the repetitions before until. It leaves out the ones that ended more than a day before from.
+func (e event) starts(from, until time.Time, left *work) ([]time.Time, error) {
 	if e.rule == "" || !e.original.IsZero() {
 		return []time.Time{e.zone(e.wall)}, nil
 	}
@@ -119,12 +140,16 @@ func (e event) starts(until time.Time) ([]time.Time, error) {
 		return nil, err
 	}
 	// The end of a rule is an exact time or a clock time. A day of room covers each zone, and the loop checks it again.
-	walls, err := r.walls(e.wall, wallOf(until).AddDate(0, 0, 1))
+	first := wallOf(from).Add(-time.Duration(e.minutes)*time.Minute).AddDate(0, 0, -1)
+	walls, err := r.walls(e.wall, first, wallOf(until).AddDate(0, 0, 1), left)
 	if err != nil {
 		return nil, err
 	}
 	var out []time.Time
 	for _, w := range walls {
+		if err := left.use(zoneWork); err != nil {
+			return nil, err
+		}
 		at := e.zone(w)
 		if !r.until.IsZero() && (r.exact && at.After(r.until) || !r.exact && w.After(r.until)) {
 			break
@@ -132,6 +157,14 @@ func (e event) starts(until time.Time) ([]time.Time, error) {
 		out = append(out, at)
 	}
 	return out, nil
+}
+
+// use takes from the work that is left. The receiver is a pointer, because all events change the same number.
+func (w *work) use(n int) error {
+	if *w -= work(n); *w < 0 {
+		return errWork
+	}
+	return nil
 }
 
 func readEvent(props []property, zones zones) (event, error) {
@@ -159,7 +192,10 @@ func readEvent(props []property, zones zones) (event, error) {
 					err = bad
 					break
 				}
-				e.excluded = append(e.excluded, z(w))
+				if e.excluded == nil {
+					e.excluded = moments{}
+				}
+				e.excluded[z(w).Unix()] = true
 			}
 		case "RECURRENCE-ID":
 			var w time.Time
@@ -177,9 +213,11 @@ func readEvent(props []property, zones zones) (event, error) {
 		case "STATUS":
 			e.cancelled = strings.EqualFold(p.value, "CANCELLED")
 		case "SUMMARY":
-			e.title = unescape(p.value)
+			e.title = shorten(unescape(shorten(p.value, 2*maxTitle)), maxTitle)
 		case "UID":
-			e.uid = p.value
+			if e.uid = p.value; len(e.uid) > maxUID {
+				e.uid, err = "", errFile
+			}
 		}
 		if err != nil && failed == nil {
 			failed = err
@@ -194,7 +232,7 @@ func readEvent(props []property, zones zones) (event, error) {
 	if length < 0 && !end.IsZero() {
 		length = int(end.Sub(e.zone(e.wall)).Minutes())
 	}
-	e.minutes = max(length, 0)
+	e.minutes = min(max(length, 0), maxMinutes)
 	return e, nil
 }
 
@@ -264,6 +302,18 @@ func readLine(line string) (property, bool) {
 		}
 	}
 	return property{}, false
+}
+
+// shorten keeps the first characters. A range over a text gives the byte where each character starts, so no character is cut.
+func shorten(text string, most int) string {
+	n := 0
+	for i := range text {
+		if n == most {
+			return text[:i]
+		}
+		n++
+	}
+	return text
 }
 
 func unescape(text string) string {

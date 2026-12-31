@@ -39,7 +39,7 @@ func TestUndigested(t *testing.T) {
 	must(st.Upsert(ctx, []core.Item{fyi, seen, mine}))
 	must(st.MarkSeen(ctx, []core.Item{seen}))
 	check("new", 1)
-	must(st.MarkDigested(ctx, []core.Item{fyi}))
+	must(st.MarkDigested(ctx, []core.Item{fyi}, at))
 	check("told", 0)
 	fyi.Changed = at.Add(time.Hour)
 	must(st.Upsert(ctx, []core.Item{fyi}))
