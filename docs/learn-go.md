@@ -1244,3 +1244,13 @@ goroutine waits with `monitors.Wait()` until the two readers end, and then it cl
 `monitors.Go(f)` is new in Go 1.25. It does the three steps `Add(1)`, `go` and `defer Done()` of section 64 in one call.
 
 `readClicks` takes an `io.Reader` and a `chan<- uint32`. The arrow says that the function can only send to the channel. The compiler refuses a read or a mistake in the direction.
+
+## 133. Cut a suffix, and ask if it was there
+
+`text` in `internal/service/login.go` writes a file for Linux or for macOS. `strings.CutSuffix(name, ".plist")` gives two values: the name without the
+suffix, and a `bool` that says if the suffix was there. `strings.TrimSuffix` gives only the name, so you cannot see the difference.
+
+`if id, mac := strings.CutSuffix(name, ".plist"); mac {` makes `id` and `mac` and then tests `mac`. Both names exist only inside the `if`.
+
+`SearchPath` in `internal/service/new.go` gets `goos` as an argument and does not read `runtime.GOOS`. So a test on Linux can also test the result for macOS.
+`filepath.SplitList` cuts a PATH at each `:`. On Windows it cuts at `;`.

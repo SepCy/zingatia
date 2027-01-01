@@ -6,6 +6,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/sepcy/zingatia/internal/filelock"
 )
@@ -37,6 +39,20 @@ func New(goos string, in io.Reader, out io.Writer) (Manager, error) {
 	m.System = Systemd{Systemctl: RunSystemctl}
 	m.UnitDir = filepath.Join(dir, "systemd", "user")
 	return m, nil
+}
+
+// SearchPath adds the usual folders of programs for an app that macOS starts from the Dock. Such an app does not get the PATH of ~/.zshrc.
+func SearchPath(goos, home, path string) string {
+	if goos != "darwin" {
+		return path
+	}
+	folders := filepath.SplitList(path)
+	for _, dir := range []string{filepath.Join(home, ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin"} {
+		if !slices.Contains(folders, dir) {
+			folders = append(folders, dir)
+		}
+	}
+	return strings.Join(folders, string(filepath.ListSeparator))
 }
 
 // programs gives the folder of zing and zingd. The desktop app can be in a different folder than these two.
