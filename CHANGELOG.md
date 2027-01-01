@@ -3,7 +3,9 @@
 This file lists what changes for the user in each version. The versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new minor version can change commands and settings.
 
-## Not released
+## 0.2.0 (2027-01-02)
+
+The desktop app for Linux, reminders and a plan. On macOS, this version has the terminal programs only.
 
 - The desktop app for Linux: a window with a dashboard and an inbox, and an icon in the tray. See [the desktop app](docs/desktop.md).
 - The Rules page in the app: choose for each person, tool and kind of work if Zingatia tells you at once, at your break or in the digest.

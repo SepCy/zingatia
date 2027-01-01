@@ -32,12 +32,19 @@ A break starts when you come back after 5 minutes away from the keyboard. Two op
 add-ons give you more breaks: after a commit, a push or a test run, and when Claude Code or OpenCode stops. Press `b` in the list
 to choose your breaks and the times of the digest. You can also change [the rules](docs/rules.md).
 
+## The desktop app
+
+On Linux, Zingatia also has a desktop app. It shows your items, your projects, your goals for the week and a calendar
+in one window. You can connect your tools in it, without a terminal. Start Zingatia from the menu of your desktop, or run
+`zing-app`. See [the desktop app](docs/desktop.md).
+
 ## Status
 
 Zingatia is early software. Commands and settings can change between versions.
 
 - It runs on Linux, on amd64 and arm64 processors. The desktop notifications need a Linux desktop, for example GNOME or KDE.
-- macOS has programs and notifications, but no person tested them on a real Mac yet. See [macOS](docs/macos.md).
+- macOS has the terminal programs and notifications, but no desktop app. No person tested them on a real Mac yet.
+  See [macOS](docs/macos.md).
 - Windows has no release.
 - The break after a commit, a push or a test run needs zsh, or bash 4.4 or newer.
 
