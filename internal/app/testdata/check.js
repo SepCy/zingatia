@@ -758,6 +758,9 @@ const checks = {
 	async setup() {
 		ok("welcome", has("Only the things that need you.") && has("Example") && document.querySelector(".shell").hidden);
 		await click("setup-start");
+		await click("setup-back");
+		ok("back to the welcome page", get("setup-start") && !get("setup-home"));
+		await click("setup-start");
 		ok("no tool, no way on", get("setup-next").disabled);
 		await click("tool-sentry");
 		ok("code", has("ABCD-1234") && has("https://sentry.example/activate"));
@@ -822,6 +825,22 @@ const checks = {
 		await click("setup-other");
 		await click("setup-ready");
 		ok("back on the rules", has("You decide who can interrupt you"));
+	},
+	async setuphome() {
+		await click("setup-start");
+		await click("tool-sentry");
+		ok("a login waits", has("ABCD-1234"));
+		await click("setup-home");
+		ok("the login stops", calls.includes("stopConnect"));
+		ok("home", !document.querySelector(".setup") && !document.querySelector(".shell").hidden);
+	},
+	async setuprules() {
+		await click("rules");
+		await click("login-gitlab");
+		ok("the way back has a name", get("setup-home").textContent === "Back to Rules");
+		await click("setup-other");
+		await click("setup-back");
+		ok("back on the rules", !document.querySelector(".setup") && has("You decide who can interrupt you"));
 	},
 	async setupwelcome() {
 		ok("the button is near the text", get("setup-start").getBoundingClientRect().bottom < innerHeight * 0.75);

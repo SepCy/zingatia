@@ -220,10 +220,22 @@ func popupWindow(desktop *application.App) *application.WebviewWindow {
 		Hidden:           true,
 		HideOnEscape:     true,
 		HideOnFocusLost:  true,
-		Name:             "popup",
-		Title:            "Zingatia",
-		URL:              "/tray.html",
-		Width:            420,
+		// Without this, macOS gives the pop-up a full screen of its own when another window is full screen.
+		// A panel that does not activate the app also keeps the user in the space of the other window.
+		Mac: application.MacWindow{
+			CollectionBehavior: application.MacWindowCollectionBehaviorCanJoinAllSpaces |
+				application.MacWindowCollectionBehaviorFullScreenAuxiliary |
+				application.MacWindowCollectionBehaviorIgnoresCycle |
+				application.MacWindowCollectionBehaviorTransient,
+			PanelPreferences: application.MacPanelPreferences{NonActivating: true},
+			TabbingMode:      application.MacWindowTabbingModeDisallowed,
+			WindowClass:      application.MacWindowClassPanel,
+			WindowLevel:      application.MacWindowLevelPopUpMenu,
+		},
+		Name:  "popup",
+		Title: "Zingatia",
+		URL:   "/tray.html",
+		Width: 420,
 	})
 }
 

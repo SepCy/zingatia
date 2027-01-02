@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +12,7 @@ import (
 	"github.com/sepcy/zingatia/internal/config"
 	"github.com/sepcy/zingatia/internal/core"
 	"github.com/sepcy/zingatia/internal/core/store"
+	"github.com/sepcy/zingatia/internal/share"
 )
 
 func TestRunJSON(t *testing.T) {
@@ -89,12 +92,64 @@ func TestRunJSON(t *testing.T) {
 		{args: "--json", want: "[]\n"},
 		{args: "--json --fyi", wantErr: true},
 		{args: "--json --all now", wantErr: true},
+		{args: "--json --all --all", wantErr: true},
+		{args: "--json --owner --owner", wantErr: true},
 	}
 	for _, tt := range tests {
 		var out strings.Builder
 		err := run(ctx, strings.Fields(tt.args), &out)
 		if (err != nil) != tt.wantErr || out.String() != tt.want {
 			t.Errorf("zing %s = %s, %v, want %s", tt.args, out.String(), err, tt.want)
+		}
+	}
+}
+
+func TestRunJSONOwner(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("ZINGATIA_AGENT_HIDE", "acme/secret")
+	t.Setenv("ZINGATIA_AGENT_SHARE", "")
+	t.Setenv("ZINGATIA_DB", filepath.Join(t.TempDir(), "zingatia.db"))
+	st, err := store.Open(config.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	now := time.Now()
+	err = st.Upsert(ctx, []core.Item{
+		{Author: "Mira", Body: "The invoice is late", Container: "Mira", Key: "telegram:42", Kind: core.KindMessage, Priority: core.Urgent, Source: "telegram", Title: "Mira", Updated: now, URL: "https://t.me/c/42"},
+		{Container: "acme/secret", Key: "gitlab:acme/secret#1", Kind: core.KindIssue, Priority: core.ForYou, Source: "gitlab", Title: "Move the office", Updated: now},
+		{Container: "acme/app", Key: "gitlab:acme/app#2", Kind: core.KindIssue, Priority: core.ForYou, Source: "gitlab", Title: "Write to ana@example.org", Updated: now.Add(-time.Minute)},
+		{Container: "acme/app", Key: "gitlab:acme/app#3", Kind: core.KindIssue, Priority: core.FYI, Source: "gitlab", Title: "Bump deps", Updated: now},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	full := []string{"Mira|The invoice is late|https://t.me/c/42", "Move the office||", "Write to ana@example.org||"}
+	tests := []struct {
+		args string
+		want []string
+	}{
+		{"--json", []string{share.PrivateTitle + "||", "Write to [email]||"}},
+		{"--json --all", []string{share.PrivateTitle + "||", "Write to [email]||", "Bump deps||"}},
+		{"--json --owner", full},
+		{"--json --all --owner", append(slices.Clone(full), "Bump deps||")},
+		{"--json --owner --all", append(slices.Clone(full), "Bump deps||")},
+	}
+	for _, tt := range tests {
+		var out strings.Builder
+		if err := run(ctx, strings.Fields(tt.args), &out); err != nil {
+			t.Fatalf("zing %s: %v", tt.args, err)
+		}
+		var rows []jsonItem
+		if err := json.Unmarshal([]byte(out.String()), &rows); err != nil {
+			t.Fatalf("zing %s: %v", tt.args, err)
+		}
+		var got []string
+		for _, r := range rows {
+			got = append(got, r.Title+"|"+string(r.BodyUntrusted)+"|"+r.URL)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("zing %s = %q, want %q", tt.args, got, tt.want)
 		}
 	}
 }

@@ -1278,3 +1278,39 @@ The functions of the fake see `f`, because they are closures. So `f` must be a p
 `releases.Install` without `()` is a method value: a function that keeps its receiver. So the field `install` can hold it.
 
 `t.Context()` is new in Go 1.24. Go cancels this context when the test ends.
+
+## 136. `:=` in a block makes a new variable, and a struct for two answers
+
+`printJSON` in `cmd/zing/json.go` has this block:
+
+```go
+if !flags.owner {
+	policy, err := config.Sharing()
+	if err != nil {
+		return err
+	}
+	items = policy.Items(items)
+}
+```
+
+`policy, err :=` makes two new variables that live only between the braces. This `err` is not the `err` of the lines above: it hides that one
+until the block ends. Here this is safe, because the block returns the error immediately.
+
+`items = policy.Items(items)` uses `=` and not `:=`. So it changes the `items` of the function, and the lines after the block get the filtered list. With
+`items := policy.Items(items)`, the block makes a new `items`. Here the compiler stops with "declared and not used". But if the block used the new `items` one time, the program
+compiles, and the full list goes to the output. When a block must change a variable from outside, use `=`.
+
+`parseJSONArgs` returned one `bool` before. With `--owner` it has two answers, and two results of the same type are easy to swap by mistake:
+`all, owner := parse()` and `owner, all := parse()` both compile. The struct `jsonFlags` gives each answer a name. Its zero value means "no flag",
+so `var flags jsonFlags` is a correct start, and `return jsonFlags{}, err` gives nothing with an error.
+
+The `switch` has conditions (section 124). `case arg == "--all" && !flags.all` is true only for the first `--all`, so a second one goes to `default`
+and gives the error.
+
+## 137. Options as a struct in a struct, and flags with `|`
+
+`popupWindow` in `cmd/zing-app/main.go` tells macOS how the small window must behave. `Mac: application.MacWindow{...}` is a struct
+inside a struct. You write only the fields that you need, and each other field keeps its zero value.
+
+`CollectionBehavior` holds several answers in one number. Each constant is one bit, for example `1 << 0` or `1 << 8`. The operator `|`
+puts the bits together, so `A | B` means "A and also B". The same options compile on Linux, and only macOS reads them.

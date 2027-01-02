@@ -3,12 +3,17 @@
 This file lists what changes for the user in each version. The versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new minor version can change commands and settings.
 
-## 0.3.0 (not released)
+## 0.3.0 (2027-01-02)
 
-- The desktop app for macOS, as a first version for tests. The install script puts it in `~/Applications`. See [macOS](docs/macos.md#the-desktop-app).
+The first desktop app for macOS, and commands to open and update Zingatia.
+
+- The desktop app for macOS, as a first version. Tell us what does not work in [an issue](https://github.com/sepcy/zingatia/issues). The install script puts it in `~/Applications`. See [macOS](docs/macos.md#the-desktop-app).
 - `zing app` opens the desktop app. If the app is not on your computer, `zing` asks to install it.
 - `zing update` installs the newest version and restarts the background programs. It asks first.
 - `zing --help`, `zing help` and `zing <command> --help` show how to use the commands. Before, they gave an error.
+- `zing --json --owner` prints the full text of all items. It is for a program that shows the items to you, such as the VS Code extension. Without `--owner`, the output is the same as before. See [what an agent can see](docs/privacy.md#look-at-it-yourself).
+- The pages that connect a tool have a way back, and a link to the dashboard or to Rules. The link also stops a login that waits.
+- On macOS, the small window of the menu bar icon is now a panel, so that it opens below the icon when another app is full screen. In the beta, it opened on a black screen. We did not see the correction on a Mac yet.
 
 ## 0.2.0 (2027-01-02)
 

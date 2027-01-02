@@ -78,6 +78,10 @@ names|index.html?check=names|1360,860
 setup|index.html?check=setup&setup|1360,860
 setupnarrow|index.html?check=setup&setup|700,860
 setuptools|index.html?check=setuptools|1360,860
+setuphome|index.html?check=setuphome&setup|1360,860
+setuphomenarrow|index.html?check=setuphome&setup|700,860
+setuprules|index.html?check=setuprules|1360,860
+setup1narrow|index.html?check=setupshot&setup&at=1|700,860
 setup1|index.html?check=setupshot&setup&at=1|1360,860
 setup1a|index.html?check=setupshot&setup&at=1-telegram|1360,860
 setup1b|index.html?check=setupshot&setup&at=1-sentry|1360,860

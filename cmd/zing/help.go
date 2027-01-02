@@ -15,7 +15,7 @@ type command struct {
 
 var commands = []command{
 	{"", "zing", "Open the view, or print the list in a pipe."},
-	{"--json", "zing --json [--all]", "Print the urgent items and the items for you as JSON. Add --all for all items."},
+	{"--json", "zing --json [--all] [--owner]", "Print the urgent items and the items for you as JSON. Add --all for all items, and --owner for the full text. Do not give this text to an agent."},
 	{"add", "zing add [tool]...", "Connect one more tool, or change one."},
 	{"app", "zing app [--yes]", "Open the desktop app. zing asks to install it when it is not there. Add --yes to skip the question."},
 	{"auth", "zing auth <source>", "Log in again to gmail, outlook or telegram."},

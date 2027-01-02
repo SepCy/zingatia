@@ -5,7 +5,7 @@ In a terminal, `zing` opens the full-screen view. In a pipe, it prints the list.
 | Command | What it does |
 | --- | --- |
 | `zing` | Open the view, or print the list in a pipe. |
-| `zing --json` | Print the urgent items and the items for you as JSON. Add `--all` for all items. An agent sees [the same](privacy.md). |
+| `zing --json` | Print the urgent items and the items for you as JSON. Add `--all` for all items. An agent sees [the same](privacy.md). Add `--owner` for the full text: this is for a program that shows the items to you. |
 | `zing add [tool]` | Connect one more tool, or change one. See [setup](setup.md). |
 | `zing app` | Open the [desktop app](desktop.md). If it is not there, `zing` asks to install it. |
 | `zing auth <source>` | Log in again to `gmail`, `outlook` or `telegram`. |

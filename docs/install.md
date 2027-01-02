@@ -120,7 +120,7 @@ ZINGATIA_VERSION=0.3.0-beta.1 sh install.sh
 zing service install
 ```
 
-The script also installs [the desktop app](desktop.md): on Linux since version 0.2.0, and on macOS since 0.3.0-beta.1.
+The script also installs [the desktop app](desktop.md): on Linux since version 0.2.0, and on macOS since 0.3.0.
 `zing update` in a beta waits for a newer version that is not a beta.
 
 ## Go back to an older version
