@@ -1,14 +1,14 @@
 # The desktop app
 
-`zing-app` shows your items in a window, and it puts an icon in the tray. It is for Linux. It uses the same data as `zing`,
+`zing-app` shows your items in a window, and it puts an icon in the tray. It is for Linux, and for [macOS](macos.md#the-desktop-app). It uses the same data as `zing`,
 so an item that you finish in the app also goes away in the terminal.
 
 ## Start it
 
 1. Install Zingatia and connect your tools with `zing init`. See [install](install.md).
-2. Start Zingatia from the menu of your desktop, or run `zing-app`.
+2. Start Zingatia from the menu of your desktop, or run `zing app`. If the app is not there, `zing` asks to install it.
 
-The app needs GTK 4 and WebKitGTK 6.0. If one is missing, `zing-app` tells you the name of the package.
+On Linux, the app needs GTK 4 and WebKitGTK 6.0. If one is missing, `zing-app` tells you the name of the package.
 On Debian 12, Ubuntu 24.04 and Pop!_OS 24.04, install `libwebkitgtk-6.0-4`.
 
 ### Ubuntu blocks the app

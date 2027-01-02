@@ -60,6 +60,13 @@ func run(ctx context.Context, trayOnly, openDigest bool) error {
 	if err := checkLibraries(); err != nil {
 		return err
 	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	if err := os.Setenv("PATH", service.SearchPath(runtime.GOOS, home, os.Getenv("PATH"))); err != nil {
+		return err
+	}
 	if err := config.LoadSettings(); err != nil {
 		return err
 	}
@@ -75,7 +82,7 @@ func run(ctx context.Context, trayOnly, openDigest bool) error {
 	if err != nil {
 		return err
 	}
-	login, err := service.NewLogin(appID)
+	login, err := service.NewLogin(runtime.GOOS, appID)
 	if err != nil {
 		return err
 	}
@@ -138,6 +145,11 @@ func run(ctx context.Context, trayOnly, openDigest bool) error {
 		popup.Hide()
 		show(window)
 		desktop.Event.Emit("show", e.Data)
+	})
+	// Without this, Wails answers a click in the Dock with all hidden windows, also the pop-up of the tray.
+	desktop.Event.RegisterApplicationEventHook(events.Mac.ApplicationShouldHandleReopen, func(e *application.ApplicationEvent) {
+		e.Cancel()
+		show(window)
 	})
 	desktop.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		go follow(ctx, st, func(counts map[core.Priority]int) {
@@ -221,7 +233,10 @@ func addTray(desktop *application.App, window, popup *application.WebviewWindow)
 	menu.Add("Quit").OnClick(func(*application.Context) { desktop.Quit() })
 	tray := desktop.SystemTray.New()
 	tray.SetIcon(assets.Tray)
-	tray.SetLabel("Zingatia")
+	// The menu bar of macOS shows the label as text next to the icon.
+	if runtime.GOOS != "darwin" {
+		tray.SetLabel("Zingatia")
+	}
 	tray.SetMenu(menu)
 	tray.AttachWindow(popup).WindowOffset(6)
 	// The GTK window exists at the first click for sure, and it was not on the screen yet.

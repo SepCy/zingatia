@@ -34,16 +34,16 @@ to choose your breaks and the times of the digest. You can also change [the rule
 
 ## The desktop app
 
-On Linux, Zingatia also has a desktop app. It shows your items, your projects, your goals for the week and a calendar
+Zingatia also has a desktop app for Linux, and a first version for macOS. It shows your items, your projects, your goals for the week and a calendar
 in one window. You can connect your tools in it, without a terminal. Start Zingatia from the menu of your desktop, or run
-`zing-app`. See [the desktop app](docs/desktop.md).
+`zing app`. See [the desktop app](docs/desktop.md).
 
 ## Status
 
 Zingatia is early software. Commands and settings can change between versions.
 
 - It runs on Linux, on amd64 and arm64 processors. The desktop notifications need a Linux desktop, for example GNOME or KDE.
-- macOS has the terminal programs and notifications, but no desktop app. No person tested them on a real Mac yet.
+- On macOS, a person installed the terminal programs on a real Mac. The desktop app for macOS is new, and only an automatic test used it.
   See [macOS](docs/macos.md).
 - Windows has no release.
 - The break after a commit, a push or a test run needs zsh, or bash 4.4 or newer.

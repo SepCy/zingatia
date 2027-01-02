@@ -3,6 +3,13 @@
 This file lists what changes for the user in each version. The versions follow
 [Semantic Versioning](https://semver.org). Before 1.0.0, a new minor version can change commands and settings.
 
+## 0.3.0 (not released)
+
+- The desktop app for macOS, as a first version for tests. The install script puts it in `~/Applications`. See [macOS](docs/macos.md#the-desktop-app).
+- `zing app` opens the desktop app. If the app is not on your computer, `zing` asks to install it.
+- `zing update` installs the newest version and restarts the background programs. It asks first.
+- `zing --help`, `zing help` and `zing <command> --help` show how to use the commands. Before, they gave an error.
+
 ## 0.2.0 (2027-01-02)
 
 The desktop app for Linux, reminders and a plan. On macOS, this version has the terminal programs only.

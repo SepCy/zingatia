@@ -1244,3 +1244,37 @@ goroutine waits with `monitors.Wait()` until the two readers end, and then it cl
 `monitors.Go(f)` is new in Go 1.25. It does the three steps `Add(1)`, `go` and `defer Done()` of section 64 in one call.
 
 `readClicks` takes an `io.Reader` and a `chan<- uint32`. The arrow says that the function can only send to the channel. The compiler refuses a read or a mistake in the direction.
+
+## 133. Cut a suffix, and ask if it was there
+
+`text` in `internal/service/login.go` writes a file for Linux or for macOS. `strings.CutSuffix(name, ".plist")` gives two values: the name without the
+suffix, and a `bool` that says if the suffix was there. `strings.TrimSuffix` gives only the name, so you cannot see the difference.
+
+`if id, mac := strings.CutSuffix(name, ".plist"); mac {` makes `id` and `mac` and then tests `mac`. Both names exist only inside the `if`.
+
+`SearchPath` in `internal/service/new.go` gets `goos` as an argument and does not read `runtime.GOOS`. So a test on Linux can also test the result for macOS.
+`filepath.SplitList` cuts a PATH at each `:`. On Windows it cuts at `;`.
+
+## 134. A named type for a table, and a test that reads the source
+
+`commands` in `cmd/zing/help.go` is a slice of the struct `command`. `{"add", "zing add [tool]...", "Connect ..."}` gives the values in the order of the
+fields, without their names. This is short for a table in the same package. With many fields, write the names.
+
+`slices.IndexFunc(commands, func(c command) bool { ... })` gives the place of the first entry for which the function says `true`, or -1.
+
+`isFlag := func(i int) bool { ... }` is a function in a variable. It sees `args` of the function around it, so the caller gives only the place.
+
+A `switch` without a value tests each `case` as an `if`, from top to bottom, and it stops at the first one that is true.
+
+`TestHelpNamesAllCommands` reads `main.go` as text. So a new command without help stops the tests. `go test` runs in the folder of the package, so the path is `main.go`.
+
+## 135. Embed a struct in a struct
+
+`fakeInstaller` in `cmd/zing/update_test.go` has the field `installer` without a name. This is embedding. `f.openApp(...)` and `f.version` then work on
+`fakeInstaller`, as if they were its own. It is not inheritance: `openApp` gets only the inner `installer`, and it does not know the fake around it.
+
+The functions of the fake see `f`, because they are closures. So `f` must be a pointer: with a copy, `f.calls` of the test stays empty.
+
+`releases.Install` without `()` is a method value: a function that keeps its receiver. So the field `install` can hold it.
+
+`t.Context()` is new in Go 1.24. Go cancels this context when the test ends.

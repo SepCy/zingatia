@@ -3,6 +3,7 @@ package service
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -36,6 +37,39 @@ func TestLogin(t *testing.T) {
 	want(true)
 	set(false)
 	want(false)
+}
+
+func TestLoginMac(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	l, err := NewLogin("darwin", "org.example.app")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(os.Getenv("HOME"), "Library", "LaunchAgents", "org.example.app.plist"); l.File != want {
+		t.Errorf("file = %s, want %s", l.File, want)
+	}
+	l.Program = "/Applications/My & Apps/zing-app"
+	if err := l.Set(true); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := l.On(); err != nil || !on {
+		t.Errorf("On = %v, %v, want true", on, err)
+	}
+	text, err := os.ReadFile(l.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<string>org.example.app</string>", "<string>/Applications/My &amp; Apps/zing-app</string>\n\t\t<string>--tray</string>"} {
+		if !strings.Contains(string(text), want) {
+			t.Errorf("the file has no %s:\n%s", want, text)
+		}
+	}
+	if err := l.Set(false); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := l.On(); err != nil || on {
+		t.Errorf("On = %v, %v, want false", on, err)
+	}
 }
 
 func TestQuoteExec(t *testing.T) {

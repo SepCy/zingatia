@@ -36,6 +36,10 @@ release() {
 			cp "$root/$name/zing" "$root/$name/zing-app"
 			echo icon > "$root/$name/assets/icon.svg"
 			;;
+		darwin*0.2.0)
+			mkdir -p "$root/$name/Zingatia.app/Contents"
+			echo "$platform" > "$root/$name/Zingatia.app/Contents/Info.plist"
+			;;
 		esac
 		echo "$2" > "$root/$name/integrations/bash/zing.bash"
 		tar -C "$root" -czf "$root/site/$1/$name.tar.gz" "$name"
@@ -101,6 +105,10 @@ for pair in arm64:arm64 x86_64:amd64; do
 	out=$(install PATH="$root/fake:$root/mac")
 	check "macOS ${pair%:*} gets its own program" "$("$home/.local/bin/zing")" "zing 0.2.0 darwin_${pair#*:}"
 	has "macOS ${pair%:*} uses zsh" "$out" "~/.zshrc"
+	check "macOS ${pair%:*} gets the app" "$(cat "$home/Applications/Zingatia.app/Contents/Info.plist")" "darwin_${pair#*:}"
+	echo old > "$home/Applications/Zingatia.app/Contents/old"
+	install PATH="$root/fake:$root/mac" > /dev/null
+	check "macOS ${pair%:*} replaces the old app" "$(ls -A "$home/Applications" "$home/Applications/Zingatia.app/Contents" | grep -c 'old\|new')" 0
 done
 
 # refuses <name> <text in the error>: the install fails and leaves the home as it was.

@@ -23,9 +23,12 @@ for platform; do
 	# The version comes from the linker flag, and a worktree in Docker has no git data to stamp.
 	CGO_ENABLED=0 GOARCH=$arch GOOS=$os go build -trimpath -buildvcs=false \
 		-ldflags "-s -w -X main.version=$version" -o "$dir/" ./cmd/zing ./cmd/zingd
-	# No person tested the desktop app on macOS yet.
-	[ "$os" != linux ] || CGO_ENABLED=0 GOARCH=$arch GOOS=$os go build -trimpath -buildvcs=false -tags purego,production \
+	CGO_ENABLED=0 GOARCH=$arch GOOS=$os go build -trimpath -buildvcs=false -tags purego,production \
 		-ldflags "-s -w -X main.version=$version" -o "$dir/" ./cmd/zing-app
+	if [ "$os" = darwin ]; then
+		sh bin/mac-app.sh "$dir/zing-app" "$version" "$dir"
+		rm "$dir/zing-app"
+	fi
 	cp -R CHANGELOG.md README.md install.sh assets "$dir/"
 	rm "$dir/assets/assets.go"
 	cp .env.example "$dir/env.example"

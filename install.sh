@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs zing, zingd and, on Linux, the desktop app zing-app for one user on Linux or macOS. It never uses sudo.
+# Installs zing, zingd and the desktop app for one user on Linux or macOS. It never uses sudo.
 #
 # ZINGATIA_BASE_URL  the address of the releases, for a mirror or a test
 # ZINGATIA_VERSION   the version to install, for example 0.1.0; empty means the newest
@@ -34,6 +34,7 @@ main() {
 	tar -xzf "$tmp/$archive" -C "$tmp"
 	install_files "$tmp/${archive%.tar.gz}"
 	install_menu "$tmp/${archive%.tar.gz}"
+	install_mac_app "$tmp/${archive%.tar.gz}"
 	next_steps
 }
 
@@ -106,7 +107,7 @@ install_files() {
 	cp -R "$1/integrations/." "$data/integrations/"
 	# mv replaces a program that runs. cp cannot write to it.
 	for name in zing zing-app zingd; do
-		# An archive for macOS and an old version have no desktop app.
+		# An old version has no desktop app, and macOS has it in Zingatia.app.
 		[ -e "$1/$name" ] || continue
 		cp "$1/$name" "$bin/.$name.new"
 		chmod 755 "$bin/.$name.new"
@@ -130,6 +131,18 @@ install_menu() {
 		Name=Zingatia
 		Type=Application
 	EOF
+}
+
+# A Mac finds the apps of one user in this folder, and it needs no administrator.
+install_mac_app() {
+	[ -d "$1/Zingatia.app" ] || return 0
+	mkdir -p "$HOME/Applications"
+	rm -rf "$HOME/Applications/.Zingatia.new"
+	cp -R "$1/Zingatia.app" "$HOME/Applications/.Zingatia.new"
+	# mv puts a folder into a folder that exists, so the old app goes first. An app that runs keeps its files.
+	rm -rf "$HOME/Applications/Zingatia.app"
+	mv "$HOME/Applications/.Zingatia.new" "$HOME/Applications/Zingatia.app"
+	printf 'Installed the desktop app in %s.\n' "$HOME/Applications"
 }
 
 next_steps() {

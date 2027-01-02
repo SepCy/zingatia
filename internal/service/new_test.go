@@ -36,16 +36,33 @@ func TestPrograms(t *testing.T) {
 	}
 }
 
+func TestSearchPath(t *testing.T) {
+	for _, tt := range []struct{ goos, path, want string }{
+		{"darwin", "/usr/bin:/bin", "/usr/bin:/bin:/Users/ana/.local/bin:/opt/homebrew/bin:/usr/local/bin"},
+		{"darwin", "/usr/local/bin:/bin", "/usr/local/bin:/bin:/Users/ana/.local/bin:/opt/homebrew/bin"},
+		{"linux", "/usr/bin", "/usr/bin"},
+	} {
+		if got := SearchPath(tt.goos, "/Users/ana", tt.path); got != tt.want {
+			t.Errorf("SearchPath(%s, %s) = %s, want %s", tt.goos, tt.path, got, tt.want)
+		}
+	}
+}
+
 func TestNew(t *testing.T) {
 	t.Setenv("HOME", "/home/ana")
 	t.Setenv("XDG_CONFIG_HOME", "")
+	// Go gives a different folder when this test runs on a Mac.
+	config, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		goos    string
 		mac     bool
 		unitDir string
 	}{
 		{"darwin", true, "/home/ana/Library/LaunchAgents"},
-		{"linux", false, "/home/ana/.config/systemd/user"},
+		{"linux", false, filepath.Join(config, "systemd", "user")},
 	}
 	for _, tt := range tests {
 		m, err := New(tt.goos, strings.NewReader(""), io.Discard)

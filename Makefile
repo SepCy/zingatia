@@ -41,7 +41,7 @@ install: ## Build zing for the host into .bin/zing, for bin/zing
 	touch .bin/zing
 
 lint: ## Check formatting and run go vet
-	$(RUN) sh -c 'test -z "$$(gofmt -l $(GO_FILES))" || { gofmt -l $(GO_FILES); exit 1; }; go vet ./... && GOOS=darwin go vet ./... && CGO_ENABLED=0 go vet -tags purego ./cmd/zing-app'
+	$(RUN) sh -c 'test -z "$$(gofmt -l $(GO_FILES))" || { gofmt -l $(GO_FILES); exit 1; }; go vet ./... && GOOS=darwin go vet ./... && CGO_ENABLED=0 go vet -tags purego ./cmd/zing-app && CGO_ENABLED=0 GOOS=darwin go vet -tags purego ./cmd/zing-app'
 
 logs: ## Follow the zingd logs
 	docker compose logs -f zingd
