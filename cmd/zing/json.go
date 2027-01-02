@@ -29,13 +29,14 @@ type jsonItem struct {
 	URL           string         `json:"url"`
 }
 
+type jsonFlags struct {
+	all   bool
+	owner bool
+}
+
 // printJSON does not mark the items as seen: a program reads them, not the user.
 func printJSON(ctx context.Context, st *store.Store, args []string, out io.Writer) error {
-	all, err := parseJSONArgs(args)
-	if err != nil {
-		return err
-	}
-	policy, err := config.Sharing()
+	flags, err := parseJSONArgs(args)
 	if err != nil {
 		return err
 	}
@@ -43,24 +44,37 @@ func printJSON(ctx context.Context, st *store.Store, args []string, out io.Write
 	if err != nil {
 		return err
 	}
+	// --owner is for a program that shows the items to the user, so it gets the text that an agent must not get.
+	if !flags.owner {
+		policy, err := config.Sharing()
+		if err != nil {
+			return err
+		}
+		items = policy.Items(items)
+	}
 	unseen, err := st.Unseen(ctx)
 	if err != nil {
 		return err
 	}
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
-	return enc.Encode(toJSON(policy.Items(items), unseen, all, time.Now()))
+	return enc.Encode(toJSON(items, unseen, flags.all, time.Now()))
 }
 
-func parseJSONArgs(args []string) (bool, error) {
-	switch {
-	case len(args) == 0:
-		return false, nil
-	case len(args) == 1 && args[0] == "--all":
-		return true, nil
-	default:
-		return false, fmt.Errorf("zing --json does not know %q. Use zing --json or zing --json --all.", strings.Join(args, " "))
+// Each flag can come one time, in any order.
+func parseJSONArgs(args []string) (jsonFlags, error) {
+	var flags jsonFlags
+	for _, arg := range args {
+		switch {
+		case arg == "--all" && !flags.all:
+			flags.all = true
+		case arg == "--owner" && !flags.owner:
+			flags.owner = true
+		default:
+			return jsonFlags{}, fmt.Errorf("zing --json does not know %q. Use zing --json, and add --all or --owner.", strings.Join(args, " "))
+		}
 	}
+	return flags, nil
 }
 
 // The result and the facts are never nil, so an empty list is [] and not null.

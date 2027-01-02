@@ -62,6 +62,7 @@ test: ## Run all tests
 	bash integrations/bash/test.sh
 	sh integrations/claude-code/test.sh
 	sh integrations/test.sh
+	sh integrations/vscode/test.sh
 	docker compose run --rm zsh bash integrations/zsh/test.sh
 
 tidy: ## Update go.mod and go.sum

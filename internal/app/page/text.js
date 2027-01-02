@@ -155,6 +155,8 @@ export const text = {
 	askGoals: "A new week. What do you want to finish?",
 	askGoalsText: "Set goals for the projects that matter this week. Zingatia keeps time for them in your calendar.",
 	back: "Back",
+	backToRules: "Back to Rules",
+	toDashboard: "Go to the dashboard",
 	calendar: "Calendar",
 	close: "Close",
 	day: "Day",

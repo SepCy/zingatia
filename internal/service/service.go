@@ -233,8 +233,13 @@ func (m Manager) confirm(question string) (bool, error) {
 	if m.Yes {
 		return true, nil
 	}
-	fmt.Fprintf(m.Out, "%s [y/N] ", question)
-	answer, err := bufio.NewReader(m.In).ReadString('\n')
+	return Confirm(m.In, m.Out, question)
+}
+
+// Confirm asks a question, and only y or yes is a yes.
+func Confirm(in io.Reader, out io.Writer, question string) (bool, error) {
+	fmt.Fprintf(out, "%s [y/N] ", question)
+	answer, err := bufio.NewReader(in).ReadString('\n')
 	if err != nil && answer == "" {
 		return false, errors.New("zing got no answer, so it changed nothing. In a script, use --yes.")
 	}
@@ -242,7 +247,7 @@ func (m Manager) confirm(question string) (bool, error) {
 	case "y", "yes":
 		return true, nil
 	}
-	fmt.Fprintln(m.Out, "zing changed nothing.")
+	fmt.Fprintln(out, "zing changed nothing.")
 	return false, nil
 }
 

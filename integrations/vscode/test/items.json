@@ -1,0 +1,44 @@
+[
+  {
+    "age": "4m",
+    "author": "",
+    "body_untrusted": "<img src=x onerror=alert(1)> order.total is undefined",
+    "container": "bakery-shop",
+    "facts": [{ "label": "Events", "value": "38 in 10 minutes" }],
+    "key": "sentry:SHOP-2AF",
+    "new": true,
+    "priority": "urgent",
+    "source": "sentry",
+    "title": "TypeError: <b>order.total</b> is undefined",
+    "updated": "2027-01-02T08:00:00Z",
+    "url": "https://sentry.example/issues/1"
+  },
+  {
+    "age": "2h",
+    "author": "",
+    "body_untrusted": "",
+    "container": "",
+    "facts": [],
+    "key": "slack:D042",
+    "new": false,
+    "priority": "for_you",
+    "source": "slack",
+    "title": "Private message",
+    "updated": "2027-01-02T06:00:00Z",
+    "url": ""
+  },
+  {
+    "age": "5h",
+    "author": "dates",
+    "body_untrusted": "",
+    "container": "dates/dates",
+    "facts": [],
+    "key": "github:77",
+    "new": false,
+    "priority": "fyi",
+    "source": "github",
+    "title": "Release v2.4.0",
+    "updated": "2027-01-02T03:00:00Z",
+    "url": "javascript:alert(1)"
+  }
+]

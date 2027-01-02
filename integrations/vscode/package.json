@@ -1,0 +1,116 @@
+{
+  "name": "zingatia",
+  "displayName": "Zingatia",
+  "description": "See what needs you from GitHub, GitLab, Sentry, Slack, Telegram, mail and more, in one list.",
+  "version": "0.3.0",
+  "publisher": "zingatia",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sepcy/zingatia.git",
+    "directory": "integrations/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "icon": "media/icon.png",
+  "keywords": [
+    "github",
+    "gitlab",
+    "inbox",
+    "notifications",
+    "sentry"
+  ],
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "zingatia.open",
+        "title": "Zingatia: Show the list"
+      },
+      {
+        "command": "zingatia.refresh",
+        "icon": "$(refresh)",
+        "title": "Zingatia: Refresh"
+      },
+      {
+        "command": "zingatia.terminal",
+        "icon": "$(terminal)",
+        "title": "Zingatia: Open the full list in the terminal"
+      },
+      {
+        "command": "zingatia.undo",
+        "icon": "$(discard)",
+        "title": "Zingatia: Undo the last action"
+      }
+    ],
+    "configuration": {
+      "title": "Zingatia",
+      "properties": {
+        "zingatia.path": {
+          "default": "",
+          "description": "The path of the zing program. When it is empty, the extension uses zing on the PATH, then ~/.local/bin/zing.",
+          "scope": "machine",
+          "type": "string"
+        }
+      }
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "zingatia.refresh",
+          "group": "navigation@1",
+          "when": "view == zingatia.list"
+        },
+        {
+          "command": "zingatia.terminal",
+          "group": "navigation@3",
+          "when": "view == zingatia.list"
+        },
+        {
+          "command": "zingatia.undo",
+          "group": "navigation@2",
+          "when": "view == zingatia.list"
+        }
+      ]
+    },
+    "views": {
+      "zingatia": [
+        {
+          "id": "zingatia.list",
+          "name": "Zingatia",
+          "type": "webview"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "icon": "media/zingatia.svg",
+          "id": "zingatia",
+          "title": "Zingatia"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node --test \"out/test/*.test.js\""
+  },
+  "devDependencies": {
+    "@types/node": "22.10.2",
+    "@types/vscode": "1.90.0",
+    "typescript": "5.7.2"
+  }
+}

@@ -66,7 +66,7 @@ the merge requests that are urgent or for you, 10 in one request. The time needs
 - Read the idle time with `ioreg`, and start the programs with `launchd`.
 - A person with a Mac must test this. Docker cannot.
 
-**State:** the code is ready and passes the tests on Linux. The test on a real Mac is open.
+**State:** the code is ready and passes the tests on Linux and on a Mac of GitHub. A person installed it on a Mac. The test of the notifications is open.
 
 **Done when:** an urgent item, a break and the digest each show a notification on a real Mac.
 

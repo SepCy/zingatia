@@ -15,7 +15,8 @@ export function setup(all, su, on) {
 	const step = [welcome, tools, projects, people, ready][su.n];
 	return h("div", { class: "setup", "data-keep": "setup" }, h("div", { class: "sheet" },
 		h("header", {}, brand(32), su.n > 0 && su.n < 4 && !su.from && h("ol", { class: "steps" }, [text.tools1, text.tools2, text.tools3].map((name, i) =>
-			h("li", { "aria-current": su.n === i + 1 && "step", class: su.n > i ? "on" : "" }, name)))),
+			h("li", { "aria-current": su.n === i + 1 && "step", class: su.n > i ? "on" : "" }, name))),
+			su.n > 0 && su.n < 4 && link("setup-home", su.from ? text.backToRules : text.toDashboard, on.close)),
 		h("div", { class: su.n ? "two" : "two middle" }, h("section", { class: "left" }, ...step(all, su, on)), view(all, su))));
 }
 
@@ -41,7 +42,8 @@ function tools(all, su, on) {
 			t.connected && h("span", { class: "accent" }, icon("check", 18, 2.6))))),
 		linked > 0 && background(all.setup.background, on),
 		wrong(su.note),
-		h("div", { class: "acts" }, su.from ? first("setup-ready", text.ready, on.close) : first("setup-next", text.continue, () => on.step(2), linked === 0), h("span", { class: "quiet" }, count))];
+		h("div", { class: "acts" }, su.from ? first("setup-ready", text.ready, on.close) : first("setup-next", text.continue, () => on.step(2), linked === 0),
+			link("setup-back", text.back, su.from ? on.close : () => on.step(0)), h("span", { class: "quiet" }, count))];
 }
 
 function background(now, on) {

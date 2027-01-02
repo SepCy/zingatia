@@ -1254,3 +1254,63 @@ suffix, and a `bool` that says if the suffix was there. `strings.TrimSuffix` giv
 
 `SearchPath` in `internal/service/new.go` gets `goos` as an argument and does not read `runtime.GOOS`. So a test on Linux can also test the result for macOS.
 `filepath.SplitList` cuts a PATH at each `:`. On Windows it cuts at `;`.
+
+## 134. A named type for a table, and a test that reads the source
+
+`commands` in `cmd/zing/help.go` is a slice of the struct `command`. `{"add", "zing add [tool]...", "Connect ..."}` gives the values in the order of the
+fields, without their names. This is short for a table in the same package. With many fields, write the names.
+
+`slices.IndexFunc(commands, func(c command) bool { ... })` gives the place of the first entry for which the function says `true`, or -1.
+
+`isFlag := func(i int) bool { ... }` is a function in a variable. It sees `args` of the function around it, so the caller gives only the place.
+
+A `switch` without a value tests each `case` as an `if`, from top to bottom, and it stops at the first one that is true.
+
+`TestHelpNamesAllCommands` reads `main.go` as text. So a new command without help stops the tests. `go test` runs in the folder of the package, so the path is `main.go`.
+
+## 135. Embed a struct in a struct
+
+`fakeInstaller` in `cmd/zing/update_test.go` has the field `installer` without a name. This is embedding. `f.openApp(...)` and `f.version` then work on
+`fakeInstaller`, as if they were its own. It is not inheritance: `openApp` gets only the inner `installer`, and it does not know the fake around it.
+
+The functions of the fake see `f`, because they are closures. So `f` must be a pointer: with a copy, `f.calls` of the test stays empty.
+
+`releases.Install` without `()` is a method value: a function that keeps its receiver. So the field `install` can hold it.
+
+`t.Context()` is new in Go 1.24. Go cancels this context when the test ends.
+
+## 136. `:=` in a block makes a new variable, and a struct for two answers
+
+`printJSON` in `cmd/zing/json.go` has this block:
+
+```go
+if !flags.owner {
+	policy, err := config.Sharing()
+	if err != nil {
+		return err
+	}
+	items = policy.Items(items)
+}
+```
+
+`policy, err :=` makes two new variables that live only between the braces. This `err` is not the `err` of the lines above: it hides that one
+until the block ends. Here this is safe, because the block returns the error immediately.
+
+`items = policy.Items(items)` uses `=` and not `:=`. So it changes the `items` of the function, and the lines after the block get the filtered list. With
+`items := policy.Items(items)`, the block makes a new `items`. Here the compiler stops with "declared and not used". But if the block used the new `items` one time, the program
+compiles, and the full list goes to the output. When a block must change a variable from outside, use `=`.
+
+`parseJSONArgs` returned one `bool` before. With `--owner` it has two answers, and two results of the same type are easy to swap by mistake:
+`all, owner := parse()` and `owner, all := parse()` both compile. The struct `jsonFlags` gives each answer a name. Its zero value means "no flag",
+so `var flags jsonFlags` is a correct start, and `return jsonFlags{}, err` gives nothing with an error.
+
+The `switch` has conditions (section 124). `case arg == "--all" && !flags.all` is true only for the first `--all`, so a second one goes to `default`
+and gives the error.
+
+## 137. Options as a struct in a struct, and flags with `|`
+
+`popupWindow` in `cmd/zing-app/main.go` tells macOS how the small window must behave. `Mac: application.MacWindow{...}` is a struct
+inside a struct. You write only the fields that you need, and each other field keeps its zero value.
+
+`CollectionBehavior` holds several answers in one number. Each constant is one bit, for example `1 << 0` or `1 << 8`. The operator `|`
+puts the bits together, so `A | B` means "A and also B". The same options compile on Linux, and only macOS reads them.

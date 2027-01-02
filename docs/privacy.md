@@ -63,9 +63,13 @@ the agent can read. The answers of `set_project` do not tell the old project of 
 
 `zing --json` prints exactly what an agent can get. Add `--all` for the items for information too.
 
+`zing --json --owner` prints the full text of all items, also of the items that you hide. It is for a program that
+shows the items to you, such as [the VS Code extension](../integrations/vscode/README.md). Do not give its output to
+a model. The skills and the agent texts of Zingatia never use this flag.
+
 ## Where the filter works
 
-- `zing --json`, `zing mcp`, `zing digest` and the file `digest.md`.
+- `zing --json` without `--owner`, `zing mcp`, `zing digest` and the file `digest.md`.
 - `zing` and `zing explain`, when the output does not go to a terminal.
 - `zing remind`, when the output does not go to a terminal.
 - The key `c` in `zing ui`: it does not start an agent for an item that the agent cannot read. On a reminder, `c` itself gives the permission.

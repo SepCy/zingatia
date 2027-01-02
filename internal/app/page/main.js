@@ -205,6 +205,8 @@ const steps = {
 	},
 	close: async () => {
 		const page = ui.setup.from || "dashboard";
+		// A login that waits for an answer would block the next one.
+		if (all.setup.progress.tool) await act(go.stopConnect);
 		ui.setup = null;
 		Object.assign(ui, { note: null, page });
 		await load(true);

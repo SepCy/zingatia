@@ -5,14 +5,16 @@ In a terminal, `zing` opens the full-screen view. In a pipe, it prints the list.
 | Command | What it does |
 | --- | --- |
 | `zing` | Open the view, or print the list in a pipe. |
-| `zing --json` | Print the urgent items and the items for you as JSON. Add `--all` for all items. An agent sees [the same](privacy.md). |
+| `zing --json` | Print the urgent items and the items for you as JSON. Add `--all` for all items. An agent sees [the same](privacy.md). Add `--owner` for the full text: this is for a program that shows the items to you. |
 | `zing add [tool]` | Connect one more tool, or change one. See [setup](setup.md). |
+| `zing app` | Open the [desktop app](desktop.md). If it is not there, `zing` asks to install it. |
 | `zing auth <source>` | Log in again to `gmail`, `outlook` or `telegram`. |
 | `zing count` | Print the number of items in each lane. |
 | `zing digest` | Print the urgent items and the items for you as text. |
 | `zing doctor` | Check the settings, the sources and `zingd`. See [setup](setup.md). |
 | `zing done <item>` | Remove an item from the list. |
 | `zing explain <item>` | Show the rule that gives the priority. |
+| `zing help [command]` | Show the commands, or one command. `zing <command> --help` does the same. |
 | `zing init` | The first setup: connect your tools, start Zingatia in the background and show the list. |
 | `zing mcp` | Give your items to an agent. See [agents](mcp.md). |
 | `zing open <item>` | Open an item in your browser. |
@@ -25,6 +27,7 @@ In a terminal, `zing` opens the full-screen view. In a pipe, it prints the list.
 | `zing telegram chats` | List your Telegram chats. |
 | `zing ui` | Open the view. |
 | `zing undo` | Reverse the last `done`, `snooze` or `remind`. |
+| `zing update` | Install the newest version. See [install](install.md#update). |
 | `zing version` | Show the version. |
 | `zing watch` | Send the [notifications](notifications.md). |
 

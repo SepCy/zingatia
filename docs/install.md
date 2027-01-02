@@ -3,7 +3,7 @@
 Zingatia runs on Linux, on amd64 and arm64 processors. You need no Docker and no Go. The background
 service needs systemd. The desktop notifications need `gdbus`, which comes with GNOME, KDE and COSMIC.
 
-Zingatia also runs on macOS 13 or newer, but no person tested it on a real Mac yet. Read
+Zingatia also runs on macOS 13 or newer, with less testing than on Linux. Read
 [Zingatia on macOS](macos.md) for the differences.
 
 ## 1. Install the programs
@@ -19,6 +19,7 @@ the checksum is wrong, it stops and changes nothing. It never uses `sudo`. It wr
 
 - `zing` and `zingd` in `~/.local/bin`. This folder must be in your `PATH`. If it is not, the script
   shows the line to add to `~/.bashrc`. Then open a new terminal.
+- [The desktop app](desktop.md): `zing-app` in `~/.local/bin` on Linux, and `Zingatia.app` in `~/Applications` on macOS.
 - The scripts for bash, zsh and Claude Code in `~/.local/share/zingatia/integrations`.
 
 The checksum finds a damaged download. Both files come from the same place. So it does
@@ -93,12 +94,19 @@ explains the breaks. Press `b` in the list to choose them.
 ## Update
 
 ```sh
+zing update
+```
+
+It shows the new version and asks you first. Then it runs the install script of that version, and it restarts the background
+programs if they run. Your settings and your items stay. It never installs a beta. If the desktop app is open, quit it and start it again.
+
+`zing update` works when `zing` is in `~/.local/bin`, where the install script puts it. Version 0.2.1 and older do not have this command:
+
+```sh
+curl -fsSLO https://github.com/sepcy/zingatia/releases/latest/download/install.sh
 sh install.sh
 zing service install
 ```
-
-The second command also restarts the programs, so they use the new version. `zing version` shows
-the version.
 
 ## Try a beta
 
@@ -112,7 +120,8 @@ ZINGATIA_VERSION=0.3.0-beta.1 sh install.sh
 zing service install
 ```
 
-On Linux, version 0.2.0 and later also install [the desktop app](desktop.md).
+The script also installs [the desktop app](desktop.md): on Linux since version 0.2.0, and on macOS since 0.3.0-beta.1.
+`zing update` in a beta waits for a newer version that is not a beta.
 
 ## Go back to an older version
 

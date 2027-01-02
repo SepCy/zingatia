@@ -27,6 +27,32 @@ try() {
 	check "$name" "$status"
 }
 
+# popup <name>: clicks the icon in the menu bar. The small window must keep its size and be at the top of the screen.
+popup() {
+	box=$(osascript - 2>> "$out/popup.log" <<'SCRIPT'
+tell application "System Events" to tell process "zing-app"
+	set spot to missing value
+	repeat with bar in menu bars
+		repeat with entry in menu bar items of bar
+			if subrole of entry is "AXMenuExtra" then set spot to {position of entry, size of entry}
+		end repeat
+	end repeat
+	set {{x, y}, {w, h}} to spot
+end tell
+return ((x + w div 2) as text) & " " & ((y + h div 2) as text)
+SCRIPT
+	) || box=
+	check "$1: the menu bar has the icon" "$([ -n "$box" ] && echo 0 || echo 1)"
+	[ -n "$box" ] || return 0
+	try "$1: click" swift "$(dirname "$0")/mac-click.swift" $box
+	sleep 3
+	picture "$1"
+	size=$(swift "$(dirname "$0")/mac-click.swift" windows) || size=
+	printf '%s\n' "$size"
+	case $size in *'420x540 top'*) small=0 ;; *) small=1 ;; esac
+	check "$1: the small window is below the menu bar" "$small"
+}
+
 picture() {
 	try "picture $1" screencapture -x "$out/$1.png"
 }
@@ -48,6 +74,17 @@ open -n "$app" --args --digest || true
 sleep 5
 try 'there is one app' test "$(pgrep -x zing-app | wc -l)" -eq 1
 picture digest
+popup popup
+# A click on the icon closes the small window again, so the next test starts without it.
+osascript -e 'tell application "Finder" to activate' || true
+sleep 2
+# macOS gave the small window a full screen of its own when another app was full screen.
+open -a TextEdit "$0"
+sleep 5
+try 'TextEdit is full screen' osascript -e 'tell application "System Events" to tell process "TextEdit" to set value of attribute "AXFullScreen" of window 1 to true'
+sleep 5
+picture full
+popup popup-full
 osascript -e 'tell application "Zingatia" to quit' || true
 sleep 5
 if runs; then quit=1; else quit=0; fi

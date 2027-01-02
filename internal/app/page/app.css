@@ -539,7 +539,7 @@ dialog > .acts { position: sticky; bottom: -24px; z-index: 2; margin: 12px -24px
 .shell[hidden] { display: none; }
 .setup { height: 100vh; overflow: auto; }
 .setup .sheet { max-width: 1240px; min-height: 100%; margin: 0 auto; padding: 28px 32px 48px; }
-.setup header { display: flex; align-items: center; min-height: 40px; }
+.setup header { display: flex; align-items: center; gap: 28px; min-height: 40px; }
 .setup .brand { flex: 1; margin: 0; padding: 0; }
 .steps { display: flex; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 13px; font-weight: 600; color: var(--cC3CDE2); }
 .steps li { width: 104px; padding-top: 8px; border-top: 4px solid var(--c2A3855); }

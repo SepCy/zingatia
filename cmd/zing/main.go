@@ -44,10 +44,12 @@ var headings = map[core.Priority]string{
 const minTitle = 20
 
 func main() {
+	args := os.Args[1:]
 	err := config.LoadSettings()
+	_, help := helpTopic(args)
 	// zing doctor must also run with a broken settings file, because it tells the user what is wrong.
-	if err == nil || slices.Equal(os.Args[1:], []string{"doctor"}) {
-		err = run(context.Background(), os.Args[1:], os.Stdout)
+	if err == nil || help || slices.Equal(args, []string{"doctor"}) {
+		err = run(context.Background(), args, os.Stdout)
 	}
 	if err != nil {
 		// An error can hold text from a server.
@@ -57,6 +59,9 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {
+	if topic, ok := helpTopic(args); ok {
+		return printHelp(topic, out)
+	}
 	cmd := ""
 	if len(args) > 0 {
 		cmd = args[0]
@@ -67,12 +72,16 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		return printVersion(out)
 	case "add":
 		return setup(ctx, "zing add", args[1:], os.Stdin, out)
+	case "app":
+		return openApp(ctx, args[1:], os.Stdin, out)
 	case "doctor":
 		return doctor(ctx, args[1:], out)
 	case "init":
 		return setup(ctx, "zing init", args[1:], os.Stdin, out)
 	case "service":
 		return manageService(ctx, args[1:], os.Stdin, out)
+	case "update":
+		return updateZing(ctx, args[1:], os.Stdin, out)
 	default:
 		return runWithStore(ctx, cmd, args, out)
 	}
@@ -125,7 +134,7 @@ func runWithStore(ctx context.Context, cmd string, args []string, out io.Writer)
 	case "watch":
 		return watch(ctx, st, args[1:])
 	default:
-		return fmt.Errorf("zing does not know the command %q. It knows --json, add, auth, count, digest, doctor, done, explain, init and mcp. It also knows open, plan, remind, seen, service, snooze, sync, telegram, ui, undo, version and watch.", cmd)
+		return unknownCommand(cmd)
 	}
 }
 
