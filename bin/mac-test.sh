@@ -44,13 +44,15 @@ SCRIPT
 	) || box=
 	check "$1: the menu bar has the icon" "$([ -n "$box" ] && echo 0 || echo 1)"
 	[ -n "$box" ] || return 0
-	try "$1: click" swift "$(dirname "$0")/mac-click.swift" $box
-	sleep 3
+	before=$("$out/../mac-click" windows | tr '\n' ';')
+	try "$1: click" "$out/../mac-click" $box
+	sleep 1
+	soon=$("$out/../mac-click" windows | tr '\n' ';')
+	sleep 2
 	picture "$1"
-	size=$(swift "$(dirname "$0")/mac-click.swift" windows) || size=
-	printf '%s\n' "$size"
+	size=$("$out/../mac-click" windows | tr '\n' ';')
 	case $size in *'420x540 top'*) small=0 ;; *) small=1 ;; esac
-	check "$1: the small window is below the menu bar" "$small"
+	check "$1: the small window is below the menu bar. Icon: $box. Before: $before After 1 s: $soon After 3 s: $size" "$small"
 }
 
 picture() {
@@ -58,6 +60,7 @@ picture() {
 }
 
 mkdir -p "$HOME/.local/bin" "$out"
+swiftc -o "$out/../mac-click" "$(dirname "$0")/mac-click.swift"
 cp "$programs/zing" "$programs/zingd" "$HOME/.local/bin/"
 "$HOME/.local/bin/zing" remind 'Send the invoice to the bakery' tomorrow
 "$HOME/.local/bin/zing" remind 'Call Ana about the new oven' tomorrow
