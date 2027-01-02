@@ -12,9 +12,9 @@ export function newNonce(): string {
   return randomBytes(16).toString("hex")
 }
 
-// The policy stops every script without the nonce, every network request and every picture.
+// The policy stops every script without the nonce and every network request. Pictures come from the extension only.
 export function panelHtml(page: Page): string {
-  const policy = `default-src 'none'; script-src 'nonce-${page.nonce}'; style-src ${page.cspSource}`
+  const policy = `default-src 'none'; img-src ${page.cspSource}; script-src 'nonce-${page.nonce}'; style-src ${page.cspSource}`
   return `<!DOCTYPE html>
 <html lang="en">
 <head>

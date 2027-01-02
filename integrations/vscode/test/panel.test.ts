@@ -98,6 +98,9 @@ test("the list shows the lanes, and the text of other people stays text", () => 
     "▸", "For information", "1",
   ])
   assert.ok(all(page.ids.list).every((e) => ["b", "button", "div", "small", "span"].includes(e.tag)))
+  const logos = all(page.ids.list).filter((e) => e.className.startsWith("logo"))
+  assert.deepEqual(logos.map((e) => e.className), ["logo logo-sentry", "logo logo-slack"])
+  assert.ok(logos.every((e) => e.attributes["aria-hidden"] === "true" && e.textContent === ""))
 })
 
 test("a selected item shows its text, its reason and the three buttons", () => {
@@ -143,7 +146,7 @@ test("the page tells when nothing waits, and how many items are hidden", () => {
 })
 
 function many(count: number, priority: string) {
-  return Array.from({ length: count }, (_, n) => ({ body: "", bodyStart: "", canOpen: false, isNew: false, key: `${priority}:${n}`, meta: "", priority, title: `${priority} ${n}` }))
+  return Array.from({ length: count }, (_, n) => ({ body: "", bodyStart: "", canOpen: false, isNew: false, key: `${priority}:${n}`, logo: "", meta: "", priority, title: `${priority} ${n}` }))
 }
 
 function rows(page: Page): number {

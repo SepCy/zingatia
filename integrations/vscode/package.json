@@ -6,6 +6,11 @@
   "publisher": "zingatia",
   "private": true,
   "license": "Apache-2.0",
+  "icon": "media/icon.png",
+  "homepage": "https://github.com/sepcy/zingatia/blob/main/docs/vscode.md",
+  "bugs": {
+    "url": "https://github.com/sepcy/zingatia/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/sepcy/zingatia.git",
@@ -17,13 +22,15 @@
   "categories": [
     "Other"
   ],
-  "icon": "media/icon.png",
   "keywords": [
+    "attention",
     "github",
     "gitlab",
     "inbox",
     "notifications",
-    "sentry"
+    "sentry",
+    "slack",
+    "status bar"
   ],
   "extensionKind": [
     "ui",

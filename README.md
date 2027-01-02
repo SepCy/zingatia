@@ -38,6 +38,11 @@ Zingatia also has a desktop app for Linux, and a first version for macOS. It sho
 in one window. You can connect your tools in it, without a terminal. Start Zingatia from the menu of your desktop, or run
 `zing app`. See [the desktop app](docs/desktop.md).
 
+## In VS Code
+
+An extension shows the number in the status bar of VS Code and the list in a side panel, with the buttons Open, Done
+and Later. It is not in a store yet: you install it from a file. See [Zingatia in VS Code](docs/vscode.md).
+
 ## Status
 
 Zingatia is early software. Commands and settings can change between versions.
@@ -129,6 +134,7 @@ work for me" helps as much as "yes".
 - [Notifications, breaks and the digest](docs/notifications.md)
 - [Priority rules](docs/rules.md)
 - [Use Codex, OpenCode, Pi or another agent](docs/mcp.md)
+- [Zingatia in VS Code](docs/vscode.md)
 - [Claude Code integration](integrations/claude-code/README.md)
 - [Run Zingatia from the source code](docs/from-source.md)
 - [Roadmap](docs/roadmap.md)

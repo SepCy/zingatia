@@ -126,7 +126,10 @@
 		if (item.isNew) {
 			dot.title = "New"
 		}
-		head.append(el("b", "", item.title), dot, el("small", "", item.meta))
+		// The logo is a picture of the CSS file. The text below the title has the name of the source for a screen reader.
+		const logo = el("span", item.logo ? "logo logo-" + item.logo : "logo")
+		logo.setAttribute("aria-hidden", "true")
+		head.append(logo, el("b", "", item.title), dot, el("small", "", item.meta))
 		head.addEventListener("click", () => pick(selected ? "" : item.key))
 		box.append(head)
 		if (selected) {
