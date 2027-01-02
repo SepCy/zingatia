@@ -8,7 +8,7 @@ if args.first == "windows" {
 	for window in all where window[kCGWindowOwnerName as String] as? String == "Zingatia" || window[kCGWindowOwnerName as String] as? String == "zing-app" {
 		guard let bounds = window[kCGWindowBounds as String] as? NSDictionary, let box = CGRect(dictionaryRepresentation: bounds) else { continue }
 		let shown = window[kCGWindowIsOnscreen as String] as? Bool ?? false
-		print("\(Int(box.width.rounded(.up)))x\(Int(box.height.rounded(.up))) \(shown ? box.minY < 100 ? "top" : "low" : "hidden") at \(Int(box.minX)),\(Int(box.minY)) level \(window[kCGWindowLayer as String] ?? "?")")
+		print("\(Int(box.width))x\(Int(box.height)) \(shown ? box.minY < 100 ? "top" : "low" : "hidden") at \(Int(box.minX)),\(Int(box.minY)) level \(window[kCGWindowLayer as String] ?? "?")")
 	}
 	print("can click: \(AXIsProcessTrusted())")
 	exit(0)

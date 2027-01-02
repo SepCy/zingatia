@@ -51,7 +51,8 @@ SCRIPT
 	sleep 2
 	picture "$1"
 	size=$("$out/../mac-click" windows | tr '\n' ';')
-	case $size in *'420x540 top'*) small=0 ;; *) small=1 ;; esac
+	# macOS makes the window of 420x540 one point smaller.
+	case $size in *'419x539 top'* | *'420x540 top'*) small=0 ;; *) small=1 ;; esac
 	check "$1: the small window is below the menu bar. Icon: $box. Before: $before After 1 s: $soon After 3 s: $size" "$small"
 }
 
