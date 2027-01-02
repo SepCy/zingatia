@@ -100,7 +100,7 @@ zing update
 It shows the new version and asks you first. Then it runs the install script of that version, and it restarts the background
 programs if they run. Your settings and your items stay. It never installs a beta. If the desktop app is open, quit it and start it again.
 
-`zing update` works when `zing` is in `~/.local/bin`, where the install script puts it. Version 0.2.1 and older do not have this command:
+`zing update` works when `zing` is in `~/.local/bin`, where the install script puts it. Version 0.2.0 and older do not have this command:
 
 ```sh
 curl -fsSLO https://github.com/sepcy/zingatia/releases/latest/download/install.sh
@@ -175,4 +175,6 @@ same commit and the same Go version give the same archives. Each archive also ho
 its modules, in `THIRD_PARTY_LICENSES`.
 
 When you push the tag `v0.1.0` to GitHub, the `release` workflow does this work. It runs the tests,
-builds the files and puts them in a GitHub release.
+builds the files and puts them in a GitHub release. Then it adds the install file of
+[the VS Code extension](vscode.md). For this, the version in `integrations/vscode/package.json` must be the version
+of the tag. If this step fails, the release of the programs stays.

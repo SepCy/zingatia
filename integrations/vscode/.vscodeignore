@@ -1,8 +1,12 @@
 DEVELOPMENT.md
 .npm/
+dist/
 node_modules/
 out/test/
+out/tools/
+package.sh
 src/
 test/
 test.sh
+tools/
 tsconfig.json

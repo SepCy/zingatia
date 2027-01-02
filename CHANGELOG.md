@@ -8,6 +8,7 @@ This file lists what changes for the user in each version. The versions follow
 The first desktop app for macOS, and commands to open and update Zingatia.
 
 - The desktop app for macOS, as a first version. Tell us what does not work in [an issue](https://github.com/sepcy/zingatia/issues). The install script puts it in `~/Applications`. See [macOS](docs/macos.md#the-desktop-app).
+- An extension for VS Code: the number of items that need you in the status bar, and the list in a side panel with Open, Done, Later and Undo. It is not in a store yet. See [Zingatia in VS Code](docs/vscode.md).
 - `zing app` opens the desktop app. If the app is not on your computer, `zing` asks to install it.
 - `zing update` installs the newest version and restarts the background programs. It asks first.
 - `zing --help`, `zing help` and `zing <command> --help` show how to use the commands. Before, they gave an error.

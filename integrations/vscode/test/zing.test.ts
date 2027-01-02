@@ -178,11 +178,16 @@ test("row gives the page no link", () => {
     canOpen: true,
     isNew: true,
     key: "gitlab:214",
+    logo: "gitlab",
     meta: "GitLab · Mira · bakery/shop!214 · 1h",
     priority: "for_you",
     title: "Review: Add delivery slots",
   })
   assert.equal(row({ ...item, url: "" }).canOpen, false)
+  assert.equal(row({ ...item, source: "gmail" }).logo, "mail")
+  for (const source of ["reminder", "new-tool", "constructor", "x y", ""]) {
+    assert.equal(row({ ...item, source }).logo, "", source)
+  }
 })
 
 test("statusText counts urgent items and items for you", () => {

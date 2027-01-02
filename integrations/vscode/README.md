@@ -15,6 +15,7 @@ zing init
 
 This extension shows what needs you in VS Code, so you do not open a terminal for it.
 
+- Each item shows the logo of its tool. The logos are the files of the desktop app.
 - The status bar shows the number of urgent items and items for you. A click opens the list.
 - The side panel shows the list in three groups: Urgent, For you and For information. The group For information
   starts closed. A group shows 50 items, and a button shows 50 more.
@@ -47,8 +48,7 @@ then `~/.local/bin/zing`. Only the settings of the user can change it. A folder 
 
 ## Limits
 
-- The owner tried the first version in VS Code 1.100 on Linux. No person tried Cursor or macOS yet. The tests
-  cannot start an editor.
+- Only VS Code 1.100 on Linux was tried. The tests cannot start an editor.
 - With a `zing` of version 0.2.0, mail, chats and reminders show as "Private message", and the button Open is
   off for them. Done and Later work. An item that `ZINGATIA_AGENT_HIDE` names is then in the number, but not in
   the list.
@@ -58,4 +58,3 @@ then `~/.local/bin/zing`. Only the settings of the user can change it. A folder 
   file, the list updates each 60 seconds only.
 - With a remote folder (SSH, containers, WSL), the extension runs on your computer, where `zingd` runs.
   No person tested this.
-- Linux and macOS only.

@@ -16,3 +16,15 @@ After `test.sh`, the folder `out/` has the program. Start VS Code with it:
 ```sh
 code --extensionDevelopmentPath="$PWD/integrations/vscode"
 ```
+
+## Make the install file
+
+```sh
+sh integrations/vscode/package.sh
+```
+
+The file is then in `integrations/vscode/dist/`. The `release` workflow runs this script for each tag, and adds
+the file to the release. The version in `package.json` must be the version of the tag.
+
+`package.sh` runs the tests, then writes the file with `tools/vsix.ts`. It uses no network and no package. The same
+source always gives the same file. See [Zingatia in VS Code](../../docs/vscode.md) for the use of the extension.

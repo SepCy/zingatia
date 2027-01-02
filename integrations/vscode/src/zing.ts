@@ -32,6 +32,8 @@ export interface Row {
   canOpen: boolean
   isNew: boolean
   key: string
+  // The name of a logo in media/panel.css, or an empty text for a source without a logo.
+  logo: string
   meta: string
   priority: Priority
   title: string
@@ -64,6 +66,18 @@ const laneWords: Record<string, string> = {
   for_you: "for you",
   fyi: "for information only",
   urgent: "urgent",
+}
+
+// The sources with a logo in media/logos. The page uses the name as a CSS class, so it never comes from an item.
+const logos: Record<string, string> = {
+  github: "github",
+  gitlab: "gitlab",
+  gmail: "mail",
+  jmap: "fastmail",
+  outlook: "outlook",
+  sentry: "sentry",
+  slack: "slack",
+  telegram: "telegram",
 }
 
 const noRule = "No rule makes this urgent or for you."
@@ -194,6 +208,7 @@ export function row(item: Item): Row {
     canOpen: isHttps(item.url),
     isNew: item.isNew,
     key: item.key,
+    logo: Object.hasOwn(logos, item.source) ? logos[item.source] : "",
     meta: meta(item),
     priority: item.priority,
     title: item.title,
