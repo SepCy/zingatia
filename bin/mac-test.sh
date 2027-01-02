@@ -10,7 +10,8 @@ app=$1 programs=$2 out=$3
 failed=0
 
 check() {
-	if [ "$2" = 0 ]; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$1"; failed=1; fi
+	# GitHub shows a line with ::error:: on the public page of the run.
+	if [ "$2" = 0 ]; then printf 'ok   %s\n' "$1"; else printf '::error::FAIL %s\n' "$1"; failed=1; fi
 }
 
 runs() {
@@ -32,8 +33,8 @@ picture() {
 
 mkdir -p "$HOME/.local/bin" "$out"
 cp "$programs/zing" "$programs/zingd" "$HOME/.local/bin/"
-"$HOME/.local/bin/zing" remind tomorrow 'Send the invoice to the bakery'
-"$HOME/.local/bin/zing" remind tomorrow 'Call Ana about the new oven'
+"$HOME/.local/bin/zing" remind 'Send the invoice to the bakery' tomorrow
+"$HOME/.local/bin/zing" remind 'Call Ana about the new oven' tomorrow
 
 try 'Info.plist is correct' plutil -lint "$app/Contents/Info.plist"
 try 'the signature is correct' codesign --verify --strict "$app"
