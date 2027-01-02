@@ -51,13 +51,18 @@ func TestSearchPath(t *testing.T) {
 func TestNew(t *testing.T) {
 	t.Setenv("HOME", "/home/ana")
 	t.Setenv("XDG_CONFIG_HOME", "")
+	// Go gives a different folder when this test runs on a Mac.
+	config, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		goos    string
 		mac     bool
 		unitDir string
 	}{
 		{"darwin", true, "/home/ana/Library/LaunchAgents"},
-		{"linux", false, "/home/ana/.config/systemd/user"},
+		{"linux", false, filepath.Join(config, "systemd", "user")},
 	}
 	for _, tt := range tests {
 		m, err := New(tt.goos, strings.NewReader(""), io.Discard)
